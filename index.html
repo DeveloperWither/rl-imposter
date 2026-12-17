@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sus League – Rocket League Imposter</title>
+<title>Rocket League Imposter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -64,7 +64,7 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
 </head>
 <body>
 <main>
-  <div class="top"><span class="logo">SUS <b>LEAGUE</b></span><span id="net" class="pill off">● offline</span></div>
+  <div class="top"><span class="logo">RL <b>IMPOSTER</b></span><span id="net" class="pill off">● offline</span></div>
 
   <!-- NAME -->
   <section id="s-name">
@@ -85,8 +85,6 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
     <form id="nameForm" class="card" autocomplete="off">
       <label for="inName">Your name</label>
       <input id="inName" maxlength="16" placeholder="e.g. Zen" required>
-      <label for="inCode">Crew code <span class="mute small">(everyone in your group types the same one)</span></label>
-      <input id="inCode" maxlength="20" placeholder="e.g. squad7" required>
       <div style="height:14px"></div>
       <button class="big o" type="submit">Let's go</button>
     </form>
@@ -171,7 +169,7 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
   </section>
 
   <p class="small mute" style="text-align:center;margin-top:24px">
-    <span id="meLine"></span> · <a href="#" id="btnRename" style="color:var(--mute)">change name/crew</a>
+    <span id="meLine"></span> · <a href="#" id="btnRename" style="color:var(--mute)">change name</a>
     <span id="hostTools" hidden> · <a href="#" id="btnForce" style="color:var(--orange)">host: force next step</a></span>
   </p>
 </main>
@@ -200,7 +198,7 @@ const colorOf=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return
 const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${esc((name||"?")[0].toUpperCase())}</span>`;
 
 let myId=store.get("sl_id",true); if(!myId){myId=rid();store.set("sl_id",myId,true)}
-let me={name:store.get("sl_name")||"",code:store.get("sl_code")||""};
+let me={name:store.get("sl_name")||""};
 let client=null,P="",pres={},state=null,inRoom=store.get("sl_room",true)==="1",joinedAt=+store.get("sl_joined",true)||0;
 let hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun",true)||0,spinning=false,roleHidden=false;
 
@@ -210,7 +208,7 @@ function show(id){for(const s of ["s-name","s-home","s-play","s-vote","s-reveal"
 /* ---------- networking ---------- */
 function connect(){
   if(client){try{client.end(true)}catch(e){}}
-  P="susleague-v1/"+me.code.toLowerCase().replace(/[^a-z0-9_-]/g,"");
+  P="rlimposter-friends-v1";
   const url=BROKERS[brokerIdx%BROKERS.length];
   client=mqtt.connect(url,{clientId:"sl_"+myId+"_"+rid(),keepalive:20,reconnectPeriod:2500,connectTimeout:8000,clean:true,
     will:{topic:P+"/p/"+myId,payload:"",retain:true,qos:0}});
@@ -349,8 +347,8 @@ function scoresHtml(){const s=(state&&state.scores)||{};const rows=Object.keys(s
   return rows.map((id,i)=>`<div class="score"><span>${i===0?"🏆 ":""}${esc(nameOf(id))}</span><b>${s[id]}</b></div>`).join("")}
 function onChange(){hostCheck(false);render()}
 function render(){
-  if(!me.name||!me.code){show("s-name");return}
-  $("meLine").textContent=`You: ${me.name} · crew "${me.code}"`;
+  if(!me.name){show("s-name");return}
+  $("meLine").textContent=`You: ${me.name}`;
   $("hostTools").hidden=!isHost()||!state||state.phase==="lobby"&&roomIds().length<2;
   const phase=state?state.phase:"lobby",r=room(),rIds=r.map(p=>p.id);
   const inRound=state&&state.players&&state.players.includes(myId)&&phase!=="lobby";
@@ -360,7 +358,7 @@ function render(){
     const on=online(),sv=(state&&state.startVotes)||[];
     $("onCount").textContent=on.length;$("roomCount").textContent=r.length;
     $("homeTitle").textContent=inRoom?"You're in the room":"Lobby";
-    $("homeSub").textContent=phase!=="lobby"&&!inRoom?"A round is going on right now – join the room to play the next one.":`Crew code "${me.code}" – share it with your friends.`;
+    $("homeSub").textContent=phase!=="lobby"&&!inRoom?"A round is going on right now – join the room to play the next one.":"Send your friends the link – they show up here when they open it.";
     $("onlineList").innerHTML=pplList(on,p=>p.inRoom?'<span class="tag room">in room</span>':'<span class="tag">browsing</span>');
     $("roomList").innerHTML=pplList(r,p=>(r[0]&&r[0].id===p.id?'<span class="tag host">host</span>':"")+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
     $("btnJoin").hidden=inRoom;$("startBox").hidden=!inRoom;
@@ -418,11 +416,11 @@ function render(){
 }
 
 /* ---------- events ---------- */
-$("inName").value=me.name;$("inCode").value=me.code;
+$("inName").value=me.name;
 $("nameForm").addEventListener("submit",e=>{e.preventDefault();
-  const n=$("inName").value.trim().slice(0,16),c=$("inCode").value.trim().slice(0,20);if(!n||!c)return;
-  const codeChanged=c!==me.code;me={name:n,code:c};store.set("sl_name",n);store.set("sl_code",c);
-  if(codeChanged||!client){pres={};state=null;connect()}else beat();render()});
+  const n=$("inName").value.trim().slice(0,16);if(!n)return;
+  me={name:n};store.set("sl_name",n);
+  if(!client)connect();else beat();render()});
 $("btnJoin").onclick=()=>{inRoom=true;joinedAt=Date.now();store.set("sl_room","1",true);store.set("sl_joined",joinedAt,true);beat();onChange()};
 function leave(){inRoom=false;store.set("sl_room","0",true);beat();onChange()}
 $("btnLeave").onclick=leave;$("btnLeave2").onclick=leave;
@@ -438,7 +436,7 @@ $("btnRename").onclick=e=>{e.preventDefault();show("s-name")};
 addEventListener("pagehide",()=>{try{client&&client.publish(P+"/p/"+myId,"",{retain:true})}catch(e){}});
 setInterval(()=>{if(connected)beat();onChange()},4000);
 document.fonts&&document.fonts.ready.then(()=>{if(!spinning)drawWheel()});
-if(me.name&&me.code)connect();
+if(me.name)connect();
 render();
 }
 </script>
