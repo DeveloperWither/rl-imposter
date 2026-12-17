@@ -113,6 +113,17 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
         </div>
       </div>
     </div>
+    <div class="card" id="taskCard" hidden style="border-color:var(--orange)">
+      <h3>🎡 Imposter wheel <span class="tag host">host only</span></h3>
+      <p class="small mute">These are the tasks the imposter can get. The imposter is still picked at random – you don't choose who. The wheel shows up to 6 random tasks from this list each round.</p>
+      <ul class="ppl" id="taskList"></ul>
+      <form id="taskForm" class="row" style="margin-top:10px" autocomplete="off">
+        <input id="inTask" maxlength="60" placeholder="Add a task, e.g. Only use one flip" style="flex:1 1 200px">
+        <button class="o sm" type="submit">Add</button>
+      </form>
+      <div style="height:8px"></div>
+      <button class="ghost sm" id="btnResetTasks">Reset to default tasks</button>
+    </div>
     <div class="card" id="scoreCard" hidden><h3>Scoreboard</h3><div id="scores"></div></div>
     <div class="card small mute">
       <b>How it works:</b> everyone joins the room and votes start → the wheel spins → one player secretly gets an imposter task (like "get 5 demos") → play your Rocket League match → vote who you think the imposter was.
@@ -247,7 +258,7 @@ function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state
 function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
 
 /* ---------- host logic ---------- */
-function fresh(){return {v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
+function fresh(){return {v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],tasks:savedTasks(),ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
 function hostPublish(){state.v=(state.v||0)+1;state.host=myId;pub("/state",state,true);render()}
 function hostAct(a){
   if(!state)state=fresh();
@@ -270,6 +281,7 @@ function force(){const s=state;
 function hostCheck(changed){
   if(!isHost())return;
   if(!state)state=fresh(),changed=true;
+  if(!state.tasks){state.tasks=savedTasks();changed=true}
   const s=state,r=roomIds();
   if(s.phase==="lobby"){
     const before=s.startVotes.length;s.startVotes=s.startVotes.filter(x=>r.includes(x));if(before!==s.startVotes.length)changed=true;
@@ -286,8 +298,8 @@ function startRound(){
   const s=state,ids=roomIds();
   s.round++;s.players=ids;ids.forEach(i=>s.names[i]=nameOf(i));
   const imp=ids[Math.random()*ids.length|0];
-  const wheel=shuffle(TASKS.slice()).slice(0,6);
-  s.wheel=wheel;s.r=enc({[imp]:Math.random()*6|0});
+  const pool=(s.tasks&&s.tasks.length?s.tasks:TASKS).slice(),wheel=shuffle(pool).slice(0,6);
+  s.wheel=wheel;s.r=enc({[imp]:Math.random()*wheel.length|0});
   s.phase="play";s.ready=[];s.votes={};s.did=null;s.res=null;s.startVotes=[];s.spinAt=Date.now();
 }
 function reveal(){
@@ -327,7 +339,7 @@ function drawWheel(){
 function targetIndex(){
   const roles=dec(state.r),mine=roles[myId];
   if(mine!==undefined)return mine*2;
-  let h=0;for(const c of myId+state.round)h=(h*17+c.charCodeAt(0))>>>0;return (h%6)*2+1;
+  let h=0;for(const c of myId+state.round)h=(h*17+c.charCodeAt(0))>>>0;return (h%state.wheel.length)*2+1;
 }
 function angleFor(i){const n=slices().length;return -(i+.5)*2*Math.PI/n}
 function spin(){
@@ -366,6 +378,8 @@ function render(){
       $("startBar").style.width=(r.length?n/r.length*100:0)+"%";
       $("startTxt").textContent=r.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${r.length} voted to start – starts when everyone votes.`;
       $("btnStart").textContent=voted?"Cancel my start vote":"Vote to start";$("btnStart").className="big "+(voted?"ghost":"g")}
+    const host=isHost();$("taskCard").hidden=!host;
+    if(host){const tl=(state&&state.tasks)||TASKS;$("taskList").innerHTML=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
     $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;$("scores").innerHTML=scoresHtml();
     return;
   }
@@ -432,6 +446,12 @@ $("btnSkip").onclick=()=>send("vote",{target:null});
 $("btnDid").onclick=()=>send("did",{val:true});$("btnDidnt").onclick=()=>send("did",{val:false});
 $("btnAgain").onclick=()=>send("again");
 $("btnForce").onclick=e=>{e.preventDefault();send("force")};
+function savedTasks(){try{const t=JSON.parse(store.get("sl_tasks"));if(Array.isArray(t)&&t.length)return t.map(String).slice(0,40)}catch(e){}return TASKS.slice()}
+function setTasks(t){if(!isHost()||!state)return;state.tasks=t;store.set("sl_tasks",JSON.stringify(t));hostPublish()}
+$("taskForm").addEventListener("submit",e=>{e.preventDefault();const v=$("inTask").value.trim().slice(0,60);if(!v||!state)return;
+  if((state.tasks||[]).includes(v)){toast("Already on the wheel");return}setTasks([...(state.tasks||[]),v]);$("inTask").value=""});
+$("taskList").onclick=e=>{const b=e.target.closest("[data-del]");if(!b||!state)return;const t=(state.tasks||[]).slice();t.splice(+b.dataset.del,1);setTasks(t)};
+$("btnResetTasks").onclick=()=>setTasks(TASKS.slice());
 $("btnRename").onclick=e=>{e.preventDefault();show("s-name")};
 addEventListener("pagehide",()=>{try{client&&client.publish(P+"/p/"+myId,"",{retain:true})}catch(e){}});
 setInterval(()=>{if(connected)beat();onChange()},4000);
