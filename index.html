@@ -175,7 +175,7 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
 
   <!-- WAITING (joined mid round) -->
   <section id="s-wait" hidden>
-    <div class="card"><h2>Round in progress</h2><p class="mute">You'll be in the next round. Hang tight!</p>
+    <div class="card"><h2>Round in progress</h2><p class="mute">You'll be in the next round. Hang tight! (If it's stuck, the host can tap "force next step" at the bottom.)</p>
     <button class="ghost" id="btnLeave2">Back to lobby</button></div>
   </section>
 
@@ -208,10 +208,10 @@ const dec=s=>{try{return JSON.parse(decodeURIComponent(escape(atob(s.split("").r
 const colorOf=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
 const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${esc((name||"?")[0].toUpperCase())}</span>`;
 
-let myId=store.get("sl_id",true); if(!myId){myId=rid();store.set("sl_id",myId,true)}
+let myId=store.get("sl_id"); if(!myId){myId=rid();store.set("sl_id",myId)}
 let me={name:store.get("sl_name")||""};
 let client=null,P="",pres={},state=null,inRoom=store.get("sl_room",true)==="1",joinedAt=+store.get("sl_joined",true)||0;
-let hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun",true)||0,spinning=false,roleHidden=false;
+let syncAt=Infinity,hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun",true)||0,spinning=false,roleHidden=false;
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
 function show(id){for(const s of ["s-name","s-home","s-play","s-vote","s-reveal","s-wait"])$(s).hidden=s!==id}
@@ -225,7 +225,7 @@ function connect(){
     will:{topic:P+"/p/"+myId,payload:"",retain:true,qos:0}});
   let ok=false;
   const failT=setTimeout(()=>{if(!ok){brokerIdx++;toast("Trying another server…");connect()}},9000);
-  client.on("connect",()=>{ok=true;clearTimeout(failT);connected=true;setNet();
+  client.on("connect",()=>{ok=true;syncAt=Date.now()+3500;clearTimeout(failT);connected=true;setNet();
     client.subscribe([P+"/p/+",P+"/state",P+"/act"]);beat()});
   client.on("close",()=>{connected=false;setNet()});
   client.on("offline",()=>{connected=false;setNet()});
@@ -253,7 +253,7 @@ function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id
 function online(){prune();return Object.values(pres).sort((a,b)=>a.name.localeCompare(b.name))}
 function room(){return online().filter(p=>p.inRoom).sort((a,b)=>a.joinedAt-b.joinedAt||(a.id<b.id?-1:1))}
 function roomIds(){return room().map(p=>p.id)}
-function isHost(){const r=room();return inRoom&&r.length>0&&r[0].id===myId}
+function isHost(){const r=room();return Date.now()>syncAt&&inRoom&&r.length>0&&r[0].id===myId}
 function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state.names[id])||"?"}
 function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
 
@@ -288,7 +288,8 @@ function hostCheck(changed){
     if(r.length>=2&&r.every(x=>s.startVotes.includes(x))){startRound();changed=true}
   }else{
     const act=s.players.filter(x=>r.includes(x));
-    if(s.phase==="play"&&act.length&&act.every(x=>s.ready.includes(x))){s.phase="vote";changed=true}
+    if(act.length<2&&s.phase!=="reveal"){s.phase="lobby";s.startVotes=[];s.res=null;changed=true}
+    else if(s.phase==="play"&&act.length&&act.every(x=>s.ready.includes(x))){s.phase="vote";changed=true}
     else if(s.phase==="vote"&&act.length&&act.every(x=>x in s.votes)){reveal();changed=true}
   }
   if(changed||s.host!==myId)hostPublish();
