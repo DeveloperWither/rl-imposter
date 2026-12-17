@@ -64,7 +64,6 @@ select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12
 .chaos b{color:#f5c400;font-family:"Russo One";font-weight:400;letter-spacing:.5px}
 .talk{text-align:center;font-family:"Russo One";font-size:22px;padding:12px;border-radius:14px;background:#2f8cff1f;border:2px solid var(--blue);margin-bottom:12px}
 .emerg{text-align:center;padding:10px;border-radius:14px;background:#ff3b5c22;border:2px solid var(--red);margin-bottom:12px;font-weight:800}
-.proof{display:block;max-width:100%;max-height:340px;border-radius:12px;margin:10px auto 0;border:2px solid var(--line)}
 .improw{padding:10px 0;border-top:1px solid #ffffff33}.improw:first-of-type{border-top:0}
 .titles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .titles span{font-size:13px;padding:5px 10px;border-radius:99px;background:#ff7a1a1f;border:1px solid #ff7a1a55}
@@ -192,9 +191,6 @@ select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12
       <p class="small">Your task: <b id="impTask"></b></p>
       <div class="row"><button class="g sm" id="btnDid">I did my task</button><button class="r sm" id="btnDidnt">I didn't</button></div>
       <p class="small mute" id="impStatus"></p>
-      <p class="small" style="margin-bottom:6px">📸 Proof (optional): add a screenshot – everyone sees it at the reveal.</p>
-      <input type="file" id="inProof" accept="image/*" style="font-size:14px;padding:8px">
-      <p class="small mute" id="proofStatus"></p>
       <p class="small mute" id="partnerLine" hidden></p>
     </div>
     <div class="bar"><i id="voteBar" style="width:0"></i></div>
@@ -261,13 +257,13 @@ const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${es
 
 let myId=store.get("sl_id"); if(!myId){myId=rid();store.set("sl_id",myId)}
 let me={name:store.get("sl_name")||""};
-const APP=4; // bump on every release: older open tabs reload themselves when they see a newer player
+const APP=5; // bump on every release: older open tabs reload themselves when they see a newer player
 const BOSS="epstein"; // this name is always the host when they're in the room
 const nkey=n=>String(n||"").trim().toLowerCase();
 let claims={}; // name -> player id that owns it (first device to use a name keeps it)
 const ACTIVE=25000,STAY=20*60000; // seen in last 25s = active (can host); kept in room for 20 min while away (phone locked / tabbed into RL)
 let client=null,P="",pres={},state=null,joinedAt=+store.get("sl_joined")||0,inRoom=store.get("sl_room")==="1"&&Date.now()-joinedAt<6*3600000;
-let season=null,proofs={},myProofKey="",played={},muted=store.get("sl_mute")==="1";
+let season=null,played={},muted=store.get("sl_mute")==="1";
 let syncAt=Infinity,hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun")||0,spinning=false,roleHidden=false;
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
@@ -282,7 +278,7 @@ function connect(){
   let ok=false;
   const failT=setTimeout(()=>{if(!ok){brokerIdx++;toast("Trying another server…");connect()}},9000);
   client.on("connect",()=>{ok=true;syncAt=Date.now()+3500;clearTimeout(failT);connected=true;setNet();
-    client.subscribe([P+"/p/+",P+"/state",P+"/act",P+"/n/+",P+"/season",P+"/proof/+"]);beat()});
+    client.subscribe([P+"/p/+",P+"/state",P+"/act",P+"/n/+",P+"/season"]);beat()});
   client.on("close",()=>{connected=false;setNet()});
   client.on("offline",()=>{connected=false;setNet()});
   client.on("message",onMsg);
@@ -313,8 +309,6 @@ function onMsg(topic,buf,pk){
     onChange();
   }else if(t==="/season"){
     if(d&&d.p&&(!season||d.v>=season.v)){season=d;render()}
-  }else if(t.startsWith("/proof/")){
-    const id=t.slice(7);if(d&&d.img&&String(d.img).startsWith("data:image/"))proofs[id]=d;else delete proofs[id];render();
   }else if(t==="/act"){ if(d&&isHost())hostAct(d) }
 }
 function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id].seen>STAY)delete pres[id]}
@@ -526,7 +520,6 @@ function render(){
     $("setCard").hidden=!host;$("taskCard").hidden=!host||cfg.pack!=="custom";
     if(host&&document.activeElement.tagName!=="SELECT"){$("cfImps").value=cfg.imps;$("cfTalk").value=cfg.talk;$("cfChaos").value=cfg.chaos;$("cfPack").value=cfg.pack}
     $("seasonCard").hidden=!season;H("season").html=seasonHtml();$("btnNewSeason").hidden=!host;
-    if(myProofKey&&proofs[myId]){pub("/proof/"+myId,null,true);delete proofs[myId];myProofKey=""}
     if(host){const tl=(state&&state.tasks)||TASKS;H("taskList").html=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
     $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;H("scores").html=scoresHtml();
     return;
@@ -563,7 +556,6 @@ function render(){
     $("btnSkip").className=(myId in state.votes&&mv===null)?"o":"ghost";$("btnSkip").disabled=locked;
     const task=myRole();$("impBox").hidden=!task;
     if(task){const dd=state.did[myId];$("impTask").textContent=task;$("impStatus").textContent=dd===undefined?"Tell the game honestly – it's only revealed at the end.":(dd?"Marked: done ✔":"Marked: not done");
-      const pf=proofs[myId];$("proofStatus").textContent=pf&&pf.key===state.spinAt?"Screenshot uploaded ✔ (you can replace it)":"";
       const pt=partners();$("partnerLine").hidden=!pt.length;$("partnerLine").textContent="🤝 Partner: "+pt.map(nameOf).join(", ")}
     const act=state.players.filter(x=>rIds.includes(x)),n=act.filter(x=>x in state.votes).length;
     $("voteBar").style.width=(act.length?n/act.length*100:0)+"%";
@@ -578,8 +570,7 @@ function render(){
     H("banner").html=`<div>${R.ejected?esc(nameOf(R.ejected))+" was voted out":"Nobody was voted out (tie / skip)"}</div>
       <h2>${R.caught?(two?"An imposter was caught!":"Imposter caught!"):(two?"The imposters got away!":"The imposter got away!")}</h2>
       <div style="margin-top:8px">${two?"The imposters were":"The imposter was"}:</div>
-      ${R.imps.map(id=>{const pf=proofs[id];return `<div class="improw"><b>${esc(nameOf(id))}</b> – task: “${esc(R.tasks[id])}” ${R.did[id]?"(done ✔)":"(not done)"}
-        ${pf&&pf.key===R.key?`<img class="proof" src="${esc(pf.img)}" alt="Proof screenshot from ${esc(nameOf(id))}">`:""}</div>`}).join("")}
+      ${R.imps.map(id=>`<div class="improw"><b>${esc(nameOf(id))}</b> – task: “${esc(R.tasks[id])}” ${R.did[id]?"(done ✔)":"(not done)"}</div>`).join("")}
       ${R.emerg?`<div class="small" style="margin-top:8px">🚨 Emergency meeting called by ${esc(nameOf(R.emerg))}: ${R.caught?"+1 bonus":"−1 penalty"}</div>`:""}`;
     const max=Math.max(1,...Object.values(R.tally));
     H("tally").html=state.players.map(id=>{const c=R.tally[id]||0,who=Object.keys(state.votes).filter(v=>state.votes[v]===id).map(nameOf).join(", ");
@@ -624,15 +615,6 @@ for(const id of ["cfImps","cfTalk","cfChaos","cfPack"])$(id).onchange=()=>{
   send("cfg",{cfg:{imps:+$("cfImps").value,talk:+$("cfTalk").value,chaos:+$("cfChaos").value,pack:$("cfPack").value}});$(id).blur()};
 $("btnNewSeason").onclick=()=>{if(!isHost()||!confirm("Start a new season? The season leaderboard goes back to zero."))return;season=newSeason(season&&season.v);pubSeason();render()};
 $("btnSound").onclick=()=>{muted=!muted;store.set("sl_mute",muted?"1":"0");setSoundBtn();if(!muted)SND.go()};setSoundBtn();
-$("inProof").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!state||!myRole())return;
-  $("proofStatus").textContent="Uploading…";
-  const img=new Image(),u=URL.createObjectURL(f);
-  img.onload=()=>{URL.revokeObjectURL(u);let w=img.naturalWidth,h=img.naturalHeight,q=.7,out="";
-    for(let m=960;m>=320;m=Math.round(m*.75)){const k=Math.min(1,m/Math.max(w,h));const c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);out=c.toDataURL("image/jpeg",q);if(out.length<150000)break;q=.55}
-    if(out.length>=150000){$("proofStatus").textContent="That picture is too big – try a smaller screenshot.";return}
-    const d={key:state.spinAt,img:out};proofs[myId]=d;myProofKey=String(state.spinAt);pub("/proof/"+myId,d,true);render()};
-  img.onerror=()=>{$("proofStatus").textContent="Couldn't read that picture."};img.src=u};
 // redraw the discussion countdown every second
 setInterval(()=>{if(state&&state.phase==="vote"&&!document.hidden&&(state.voteAt||0)>Date.now()-1500)render()},1000);
 $("btnForce").onclick=e=>{e.preventDefault();send("force")};
