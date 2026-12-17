@@ -201,6 +201,7 @@ const TASKS=[
 const BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
 const COLORS=["#2f8cff","#ff7a1a","#27d17f","#b46cff","#ff3b5c","#00c2d1","#f5c400","#ff5fb2"];
 const $=id=>document.getElementById(id);
+const H=id=>({set html(v){const e=$(id);if(e._h!==v){e._h=v;e.innerHTML=v}}}); // only redraw when it really changed
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store={get(k,s){try{return (s?sessionStorage:localStorage).getItem(k)}catch(e){return null}},set(k,v,s){try{(s?sessionStorage:localStorage).setItem(k,v)}catch(e){}}};
 const rid=()=>Math.random().toString(36).slice(2,10);
@@ -211,6 +212,7 @@ const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${es
 
 let myId=store.get("sl_id"); if(!myId){myId=rid();store.set("sl_id",myId)}
 let me={name:store.get("sl_name")||""};
+const APP=3; // bump on every release: older open tabs reload themselves when they see a newer player
 const BOSS="epstein"; // this name is always the host when they're in the room
 const nkey=n=>String(n||"").trim().toLowerCase();
 let claims={}; // name -> player id that owns it (first device to use a name keeps it)
@@ -237,7 +239,7 @@ function connect(){
 }
 function setNet(){const n=$("net");n.textContent=connected?"● online":"● connecting…";n.className="pill "+(connected?"on":"off")}
 function pub(t,o,retain){if(client&&connected)client.publish(P+t,o==null?"":JSON.stringify(o),{retain:!!retain,qos:0})}
-function beat(){if(!me.name)return;pub("/p/"+myId,{id:myId,name:me.name,inRoom,joinedAt,ts:Date.now()},true);pres[myId]={id:myId,name:me.name,inRoom,joinedAt,seen:Date.now()}}
+function beat(){if(!me.name)return;pub("/p/"+myId,{id:myId,name:me.name,inRoom,joinedAt,ts:Date.now(),ver:APP},true);pres[myId]={id:myId,name:me.name,inRoom,joinedAt,seen:Date.now()}}
 
 function onMsg(topic,buf,pk){
   const s=buf.toString(),t=topic.slice(P.length);
@@ -250,10 +252,14 @@ function onMsg(topic,buf,pk){
     const id=t.slice(3);
     if(!d){delete pres[id]}
     else if(id!==myId){const now=Date.now(),ts=+d.ts||0;if(now-ts>STAY)return;
+      if(+d.ver>APP&&!(pk&&pk.retain)&&store.get("sl_reload",true)!==String(d.ver)){store.set("sl_reload",String(d.ver),true);location.reload();return}
       pres[id]={id,name:String(d.name||"?").slice(0,16),inRoom:!!d.inRoom,joinedAt:+d.joinedAt||0,seen:pk&&pk.retain?Math.min(now,ts):now}}
     onChange();
   }else if(t==="/state"){
-    if(d&&(!state||d.v>=state.v||d.host!==state.host))state=d;
+    if(!d)return;
+    if(state&&(+d.ver||0)<APP)return; // ignore states from old cached versions of the page
+    if(!(pk&&pk.retain)&&pres[d.host])pres[d.host].seen=Date.now(); // the host is clearly here
+    if(!state||d.v>=state.v||d.host!==state.host)state=d;
     onChange();
   }else if(t==="/act"){ if(d&&isHost())hostAct(d) }
 }
@@ -265,14 +271,15 @@ function room(){prune();return Object.values(pres).filter(p=>p.inRoom&&legit(p))
 function roomIds(){return room().map(p=>p.id)}
 function liveIds(){return room().filter(active).map(p=>p.id)} // in the room AND here right now (used to start rounds)
 function hostId(){const r=room().filter(active);if(!r.length)return null;
-  const boss=r.find(p=>nkey(p.name)===BOSS&&claims[BOSS]===p.id);return boss?boss.id:r[0].id}
+  const boss=r.find(p=>nkey(p.name)===BOSS&&claims[BOSS]===p.id);if(boss)return boss.id;
+  const inc=state&&r.find(p=>p.id===state.host);return inc?inc.id:r[0].id} // keep the current host so two people never fight over it
 function isHost(){return Date.now()>syncAt&&inRoom&&hostId()===myId}
 function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state.names[id])||"?"}
 function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
 
 /* ---------- host logic ---------- */
 function fresh(){return {v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],tasks:savedTasks(),ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
-function hostPublish(){state.v=(state.v||0)+1;state.host=myId;pub("/state",state,true);render()}
+function hostPublish(){state.v=(state.v||0)+1;state.host=myId;state.ver=APP;pub("/state",state,true);render()}
 function hostAct(a){
   if(!state)state=fresh();
   const id=a.from,s=state;
@@ -385,16 +392,16 @@ function render(){
     $("onCount").textContent=on.length;$("roomCount").textContent=r.length;
     $("homeTitle").textContent=inRoom?"You're in the room":"Lobby";
     $("homeSub").textContent=phase!=="lobby"&&!inRoom?"A round is going on right now – join the room to play the next one.":"Send your friends the link – they show up here when they open it.";
-    $("onlineList").innerHTML=pplList(on,p=>p.inRoom?'<span class="tag room">in room</span>':'<span class="tag">browsing</span>');
-    const hid=hostId();$("roomList").innerHTML=pplList(r,p=>(hid===p.id?'<span class="tag host">host</span>':"")+(active(p)?"":'<span class="tag">💤 away</span>')+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
+    H("onlineList").html=pplList(on,p=>p.inRoom?'<span class="tag room">in room</span>':'<span class="tag">browsing</span>');
+    const hid=hostId();H("roomList").html=pplList(r,p=>(hid===p.id?'<span class="tag host">host</span>':"")+(active(p)?"":'<span class="tag">💤 away</span>')+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
     $("btnJoin").hidden=inRoom;$("startBox").hidden=!inRoom;
     if(inRoom){const L=liveIds(),n=L.filter(x=>sv.includes(x)).length,voted=sv.includes(myId);
       $("startBar").style.width=(L.length?n/L.length*100:0)+"%";
       $("startTxt").textContent=L.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${L.length} voted to start – starts when everyone here votes.`;
       $("btnStart").textContent=voted?"Cancel my start vote":"Vote to start";$("btnStart").className="big "+(voted?"ghost":"g")}
     const host=isHost();$("taskCard").hidden=!host;
-    if(host){const tl=(state&&state.tasks)||TASKS;$("taskList").innerHTML=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
-    $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;$("scores").innerHTML=scoresHtml();
+    if(host){const tl=(state&&state.tasks)||TASKS;H("taskList").html=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
+    $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;H("scores").html=scoresHtml();
     return;
   }
   if(!inRound){show("s-wait");return}
@@ -418,7 +425,7 @@ function render(){
   }
   if(phase==="vote"){
     show("s-vote");const mv=state.votes[myId];
-    $("voteGrid").innerHTML=state.players.filter(x=>x!==myId).map(id=>`<button data-v="${esc(id)}" class="${mv===id?"sel":""}">${avatar(id,nameOf(id))}<span>${esc(nameOf(id))}</span>${rIds.includes(id)?"":'<span class="tag">left</span>'}</button>`).join("");
+    H("voteGrid").html=state.players.filter(x=>x!==myId).map(id=>`<button data-v="${esc(id)}" class="${mv===id?"sel":""}">${avatar(id,nameOf(id))}<span>${esc(nameOf(id))}</span>${rIds.includes(id)?"":'<span class="tag">left</span>'}</button>`).join("");
     $("btnSkip").className=(myId in state.votes&&mv===null)?"o":"ghost";
     const task=myRole();$("impBox").hidden=!task;
     if(task){$("impTask").textContent=task;$("impStatus").textContent=state.did===null||state.did===undefined?"Tell the game honestly – it's only revealed at the end.":(state.did?"Marked: done ✔":"Marked: not done")}
@@ -431,15 +438,15 @@ function render(){
     show("s-reveal");const R=state.res,iWasImp=R.imp===myId,crewWon=R.caught;
     const won=iWasImp?!R.caught:crewWon;
     $("banner").className="banner "+(won?"win":"lose");
-    $("banner").innerHTML=`<div>${R.ejected?esc(nameOf(R.ejected))+" was voted out":"Nobody was voted out (tie / skip)"}</div>
+    H("banner").html=`<div>${R.ejected?esc(nameOf(R.ejected))+" was voted out":"Nobody was voted out (tie / skip)"}</div>
       <h2>${R.caught?"Imposter caught!":"The imposter got away!"}</h2>
       <div style="margin-top:8px">The imposter was <b>${esc(nameOf(R.imp))}</b> – task: “${esc(R.task)}” ${R.did?"(done ✔)":"(not done)"}</div>`;
     const max=Math.max(1,...Object.values(R.tally));
-    $("tally").innerHTML=state.players.map(id=>{const c=R.tally[id]||0,who=Object.keys(state.votes).filter(v=>state.votes[v]===id).map(nameOf).join(", ");
+    H("tally").html=state.players.map(id=>{const c=R.tally[id]||0,who=Object.keys(state.votes).filter(v=>state.votes[v]===id).map(nameOf).join(", ");
       return `<div class="r"><span>${esc(nameOf(id))}${id===R.imp?" 🔪":""}</span><div><div class="b" style="width:${c/max*100}%"></div><span class="small mute">${esc(who)}</span></div><b>${c}</b></div>`}).join("");
-    $("pts").innerHTML=state.players.map(id=>`<div class="score"><span>${esc(nameOf(id))}</span><b>+${R.pts[id]||0}</b></div>`).join("")+
+    H("pts").html=state.players.map(id=>`<div class="score"><span>${esc(nameOf(id))}</span><b>+${R.pts[id]||0}</b></div>`).join("")+
       '<p class="small mute">Crew: +1 for voting the imposter, +1 if the imposter is caught. Imposter: +2 if not caught, +1 if task done.</p>';
-    $("scores2").innerHTML=scoresHtml();
+    H("scores2").html=scoresHtml();
   }
 }
 
