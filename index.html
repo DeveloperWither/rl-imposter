@@ -210,8 +210,9 @@ const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${es
 
 let myId=store.get("sl_id"); if(!myId){myId=rid();store.set("sl_id",myId)}
 let me={name:store.get("sl_name")||""};
-let client=null,P="",pres={},state=null,inRoom=store.get("sl_room",true)==="1",joinedAt=+store.get("sl_joined",true)||0;
-let syncAt=Infinity,hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun",true)||0,spinning=false,roleHidden=false;
+const ACTIVE=25000,STAY=20*60000; // seen in last 25s = active (can host); kept in room for 20 min while away (phone locked / tabbed into RL)
+let client=null,P="",pres={},state=null,joinedAt=+store.get("sl_joined")||0,inRoom=store.get("sl_room")==="1"&&Date.now()-joinedAt<6*3600000;
+let syncAt=Infinity,hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun")||0,spinning=false,roleHidden=false;
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
 function show(id){for(const s of ["s-name","s-home","s-play","s-vote","s-reveal","s-wait"])$(s).hidden=s!==id}
@@ -221,8 +222,7 @@ function connect(){
   if(client){try{client.end(true)}catch(e){}}
   P="rlimposter-friends-v1";
   const url=BROKERS[brokerIdx%BROKERS.length];
-  client=mqtt.connect(url,{clientId:"sl_"+myId+"_"+rid(),keepalive:20,reconnectPeriod:2500,connectTimeout:8000,clean:true,
-    will:{topic:P+"/p/"+myId,payload:"",retain:true,qos:0}});
+  client=mqtt.connect(url,{clientId:"sl_"+myId+"_"+rid(),keepalive:20,reconnectPeriod:2500,connectTimeout:8000,clean:true});
   let ok=false;
   const failT=setTimeout(()=>{if(!ok){brokerIdx++;toast("Trying another server…");connect()}},9000);
   client.on("connect",()=>{ok=true;syncAt=Date.now()+3500;clearTimeout(failT);connected=true;setNet();
@@ -235,25 +235,28 @@ function setNet(){const n=$("net");n.textContent=connected?"● online":"● con
 function pub(t,o,retain){if(client&&connected)client.publish(P+t,o==null?"":JSON.stringify(o),{retain:!!retain,qos:0})}
 function beat(){pub("/p/"+myId,{id:myId,name:me.name,inRoom,joinedAt,ts:Date.now()},true);pres[myId]={id:myId,name:me.name,inRoom,joinedAt,seen:Date.now()}}
 
-function onMsg(topic,buf){
+function onMsg(topic,buf,pk){
   const s=buf.toString(),t=topic.slice(P.length);
   let d=null;if(s){try{d=JSON.parse(s)}catch(e){return}}
   if(t.startsWith("/p/")){
     const id=t.slice(3);
     if(!d){delete pres[id]}
-    else if(id!==myId){if(Date.now()-(d.ts||0)>120000)return;
-      pres[id]={id,name:String(d.name||"?").slice(0,16),inRoom:!!d.inRoom,joinedAt:+d.joinedAt||0,seen:Date.now()}}
+    else if(id!==myId){const now=Date.now(),ts=+d.ts||0;if(now-ts>STAY)return;
+      pres[id]={id,name:String(d.name||"?").slice(0,16),inRoom:!!d.inRoom,joinedAt:+d.joinedAt||0,seen:pk&&pk.retain?Math.min(now,ts):now}}
     onChange();
   }else if(t==="/state"){
     if(d&&(!state||d.v>=state.v||d.host!==state.host))state=d;
     onChange();
   }else if(t==="/act"){ if(d&&isHost())hostAct(d) }
 }
-function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id].seen>13000)delete pres[id]}
-function online(){prune();return Object.values(pres).sort((a,b)=>a.name.localeCompare(b.name))}
-function room(){return online().filter(p=>p.inRoom).sort((a,b)=>a.joinedAt-b.joinedAt||(a.id<b.id?-1:1))}
+function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id].seen>STAY)delete pres[id]}
+function active(p){return p.id===myId||Date.now()-p.seen<ACTIVE}
+function online(){prune();return Object.values(pres).filter(p=>p.inRoom||active(p)).sort((a,b)=>a.name.localeCompare(b.name))}
+function room(){prune();return Object.values(pres).filter(p=>p.inRoom).sort((a,b)=>a.joinedAt-b.joinedAt||(a.id<b.id?-1:1))}
 function roomIds(){return room().map(p=>p.id)}
-function isHost(){const r=room();return Date.now()>syncAt&&inRoom&&r.length>0&&r[0].id===myId}
+function liveIds(){return room().filter(active).map(p=>p.id)} // in the room AND here right now (used to start rounds)
+function hostId(){const r=room().filter(active);return r.length?r[0].id:null}
+function isHost(){return Date.now()>syncAt&&inRoom&&hostId()===myId}
 function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state.names[id])||"?"}
 function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
 
@@ -274,7 +277,7 @@ function hostAct(a){
   hostCheck(true);
 }
 function force(){const s=state;
-  if(s.phase==="lobby"&&roomIds().length>=2)startRound();
+  if(s.phase==="lobby"&&liveIds().length>=2)startRound();
   else if(s.phase==="play")s.phase="vote";
   else if(s.phase==="vote")reveal();
   else if(s.phase==="reveal"){s.phase="lobby";s.startVotes=[];s.res=null}}
@@ -285,7 +288,7 @@ function hostCheck(changed){
   const s=state,r=roomIds();
   if(s.phase==="lobby"){
     const before=s.startVotes.length;s.startVotes=s.startVotes.filter(x=>r.includes(x));if(before!==s.startVotes.length)changed=true;
-    if(r.length>=2&&r.every(x=>s.startVotes.includes(x))){startRound();changed=true}
+    const L=liveIds();if(L.length>=2&&L.every(x=>s.startVotes.includes(x))){startRound();changed=true}
   }else{
     const act=s.players.filter(x=>r.includes(x));
     if(act.length<2&&s.phase!=="reveal"){s.phase="lobby";s.startVotes=[];s.res=null;changed=true}
@@ -296,7 +299,7 @@ function hostCheck(changed){
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function startRound(){
-  const s=state,ids=roomIds();
+  const s=state,ids=liveIds();
   s.round++;s.players=ids;ids.forEach(i=>s.names[i]=nameOf(i));
   const imp=ids[Math.random()*ids.length|0];
   const pool=(s.tasks&&s.tasks.length?s.tasks:TASKS).slice(),wheel=shuffle(pool).slice(0,6);
@@ -349,7 +352,7 @@ function spin(){
   const end=target+jitter-2*Math.PI*6,dur=5200,t0=performance.now();
   const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
   function step(t){const k=reduce?1:Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);angle=start+(end-start)*e;drawWheel();
-    if(k<1)requestAnimationFrame(step);else{spinning=false;spunRound=state.round;store.set("sl_spun",spunRound,true);render()}}
+    if(k<1)requestAnimationFrame(step);else{spinning=false;spunRound=state.round;store.set("sl_spun",spunRound);render()}}
   requestAnimationFrame(step);
 }
 
@@ -362,7 +365,7 @@ function onChange(){hostCheck(false);render()}
 function render(){
   if(!me.name){show("s-name");return}
   $("meLine").textContent=`You: ${me.name}`;
-  $("hostTools").hidden=!isHost()||!state||state.phase==="lobby"&&roomIds().length<2;
+  $("hostTools").hidden=!isHost()||!state||state.phase==="lobby"&&liveIds().length<2;
   const phase=state?state.phase:"lobby",r=room(),rIds=r.map(p=>p.id);
   const inRound=state&&state.players&&state.players.includes(myId)&&phase!=="lobby";
   if(!inRoom||phase==="lobby"){
@@ -373,11 +376,11 @@ function render(){
     $("homeTitle").textContent=inRoom?"You're in the room":"Lobby";
     $("homeSub").textContent=phase!=="lobby"&&!inRoom?"A round is going on right now – join the room to play the next one.":"Send your friends the link – they show up here when they open it.";
     $("onlineList").innerHTML=pplList(on,p=>p.inRoom?'<span class="tag room">in room</span>':'<span class="tag">browsing</span>');
-    $("roomList").innerHTML=pplList(r,p=>(r[0]&&r[0].id===p.id?'<span class="tag host">host</span>':"")+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
+    const hid=hostId();$("roomList").innerHTML=pplList(r,p=>(hid===p.id?'<span class="tag host">host</span>':"")+(active(p)?"":'<span class="tag">💤 away</span>')+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
     $("btnJoin").hidden=inRoom;$("startBox").hidden=!inRoom;
-    if(inRoom){const n=rIds.filter(x=>sv.includes(x)).length,voted=sv.includes(myId);
-      $("startBar").style.width=(r.length?n/r.length*100:0)+"%";
-      $("startTxt").textContent=r.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${r.length} voted to start – starts when everyone votes.`;
+    if(inRoom){const L=liveIds(),n=L.filter(x=>sv.includes(x)).length,voted=sv.includes(myId);
+      $("startBar").style.width=(L.length?n/L.length*100:0)+"%";
+      $("startTxt").textContent=L.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${L.length} voted to start – starts when everyone here votes.`;
       $("btnStart").textContent=voted?"Cancel my start vote":"Vote to start";$("btnStart").className="big "+(voted?"ghost":"g")}
     const host=isHost();$("taskCard").hidden=!host;
     if(host){const tl=(state&&state.tasks)||TASKS;$("taskList").innerHTML=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
@@ -436,8 +439,8 @@ $("nameForm").addEventListener("submit",e=>{e.preventDefault();
   const n=$("inName").value.trim().slice(0,16);if(!n)return;
   me={name:n};store.set("sl_name",n);
   if(!client)connect();else beat();render()});
-$("btnJoin").onclick=()=>{inRoom=true;joinedAt=Date.now();store.set("sl_room","1",true);store.set("sl_joined",joinedAt,true);beat();onChange()};
-function leave(){inRoom=false;store.set("sl_room","0",true);beat();onChange()}
+$("btnJoin").onclick=()=>{inRoom=true;joinedAt=Date.now();store.set("sl_room","1");store.set("sl_joined",joinedAt);beat();onChange()};
+function leave(){inRoom=false;store.set("sl_room","0");beat();onChange()}
 $("btnLeave").onclick=leave;$("btnLeave2").onclick=leave;
 $("btnStart").onclick=()=>{const v=state&&state.startVotes.includes(myId);send(v?"unstart":"start")};
 $("btnReady").onclick=()=>send("ready");
@@ -454,8 +457,15 @@ $("taskForm").addEventListener("submit",e=>{e.preventDefault();const v=$("inTask
 $("taskList").onclick=e=>{const b=e.target.closest("[data-del]");if(!b||!state)return;const t=(state.tasks||[]).slice();t.splice(+b.dataset.del,1);setTasks(t)};
 $("btnResetTasks").onclick=()=>setTasks(TASKS.slice());
 $("btnRename").onclick=e=>{e.preventDefault();show("s-name")};
-addEventListener("pagehide",()=>{try{client&&client.publish(P+"/p/"+myId,"",{retain:true})}catch(e){}});
-setInterval(()=>{if(connected)beat();onChange()},4000);
+// closing the tab only removes you if you weren't in the room; in the room you stay (as "away") so a round never dies
+addEventListener("pagehide",()=>{if(!inRoom)try{client&&client.publish(P+"/p/"+myId,"",{retain:true})}catch(e){}});
+function tick(){if(connected)beat();onChange()}
+// heartbeat from a worker: browsers freeze normal timers in background tabs (while you're in Rocket League)
+try{const w=new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),4000)"],{type:"text/javascript"})));w.onmessage=tick}
+catch(e){setInterval(tick,4000)}
+function wake(){if(!me.name)return;if(client&&!client.connected){try{client.reconnect()}catch(e){connect()}}tick()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)wake()});
+addEventListener("focus",wake);addEventListener("online",wake);addEventListener("pageshow",wake);
 document.fonts&&document.fonts.ready.then(()=>{if(!spinning)drawWheel()});
 if(me.name)connect();
 render();
