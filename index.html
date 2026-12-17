@@ -58,13 +58,25 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
 .hero{display:grid;place-items:center;margin:10px 0 18px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
+select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#0a1128;color:var(--ink)}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:4px 14px}
+.chaos{border:2px solid #f5c400;background:#f5c40018;border-radius:16px;padding:12px 14px;margin-bottom:12px;text-align:center}
+.chaos b{color:#f5c400;font-family:"Russo One";font-weight:400;letter-spacing:.5px}
+.talk{text-align:center;font-family:"Russo One";font-size:22px;padding:12px;border-radius:14px;background:#2f8cff1f;border:2px solid var(--blue);margin-bottom:12px}
+.emerg{text-align:center;padding:10px;border-radius:14px;background:#ff3b5c22;border:2px solid var(--red);margin-bottom:12px;font-weight:800}
+.proof{display:block;max-width:100%;max-height:340px;border-radius:12px;margin:10px auto 0;border:2px solid var(--line)}
+.improw{padding:10px 0;border-top:1px solid #ffffff33}.improw:first-of-type{border-top:0}
+.titles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.titles span{font-size:13px;padding:5px 10px;border-radius:99px;background:#ff7a1a1f;border:1px solid #ff7a1a55}
+.score .st{color:var(--mute);font-size:13px;font-weight:400;margin-left:6px}
+#btnSound{min-height:34px;padding:4px 10px;font-size:16px;background:#ffffff12}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><span class="logo">RL <b>IMPOSTER</b></span><span id="net" class="pill off">● offline</span></div>
+  <div class="top"><span class="logo">RL <b>IMPOSTER</b></span><span class="row" style="gap:8px"><button class="ghost" id="btnSound" aria-label="Sound on/off">🔊</button><span id="net" class="pill off">● offline</span></span></div>
 
   <!-- NAME -->
   <section id="s-name">
@@ -108,14 +120,24 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
         <div id="startBox" hidden>
           <div class="bar"><i id="startBar" style="width:0"></i></div>
           <p class="small mute" id="startTxt"></p>
+          <p class="small" id="cfgLine" style="margin:4px 0 10px"></p>
           <button class="big g" id="btnStart">Vote to start</button>
           <div style="height:8px"></div>
           <button class="ghost sm" id="btnLeave">Leave room</button>
         </div>
       </div>
     </div>
+    <div class="card" id="setCard" hidden style="border-color:var(--orange)">
+      <h3>⚙️ Game settings <span class="tag host">host only</span></h3>
+      <div class="sets">
+        <label>Imposters<select id="cfImps"><option value="1">1 imposter</option><option value="2">2 imposters (needs 4+ players)</option></select></label>
+        <label>Discussion before voting<select id="cfTalk"><option value="0">Off</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select></label>
+        <label>Chaos rules<select id="cfChaos"><option value="0">Off</option><option value="1">Sometimes</option><option value="2">Every round</option></select></label>
+        <label>Task pack<select id="cfPack"><option value="classic">Classic</option><option value="mechanics">Mechanics</option><option value="troll">Troll</option><option value="subtle">Subtle</option><option value="mix">Mix of all</option><option value="custom">Custom (your own list)</option></select></label>
+      </div>
+    </div>
     <div class="card" id="taskCard" hidden style="border-color:var(--orange)">
-      <h3>🎡 Imposter wheel <span class="tag host">host only</span></h3>
+      <h3>🎡 Custom task pack <span class="tag host">host only</span></h3>
       <p class="small mute">These are the tasks the imposter can get. The imposter is still picked at random – you don't choose who. The wheel shows up to 6 random tasks from this list each round.</p>
       <ul class="ppl" id="taskList"></ul>
       <form id="taskForm" class="row" style="margin-top:10px" autocomplete="off">
@@ -125,7 +147,9 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
       <div style="height:8px"></div>
       <button class="ghost sm" id="btnResetTasks">Reset to default tasks</button>
     </div>
-    <div class="card" id="scoreCard" hidden><h3>Scoreboard</h3><div id="scores"></div></div>
+    <div class="card" id="scoreCard" hidden><h3>Tonight</h3><div id="scores"></div></div>
+    <div class="card" id="seasonCard" hidden><h3>🏆 Season leaderboard</h3><div id="season"></div>
+      <button class="ghost sm" id="btnNewSeason" hidden style="margin-top:10px">Start a new season</button></div>
     <div class="card small mute">
       <b>How it works:</b> everyone joins the room and votes start → the wheel spins → one player secretly gets an imposter task (like "get 5 demos") → play your Rocket League match → vote who you think the imposter was.
     </div>
@@ -134,6 +158,7 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
   <!-- PLAY (wheel + role) -->
   <section id="s-play" hidden>
     <h2>Round <span id="roundNo"></span></h2>
+    <div class="chaos" id="chaosBox" hidden></div>
     <div class="wheelbox"><div class="pin"></div><canvas id="wheel" width="840" height="840"></canvas></div>
     <div id="roleBox" hidden>
       <div id="roleCard" class="role"></div>
@@ -145,12 +170,19 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
         <p class="small mute" id="readyTxt"></p>
         <button class="big o" id="btnReady">Match over – start voting</button>
       </div>
+      <div class="card" style="border-color:var(--red)">
+        <h3>🚨 Emergency meeting</h3>
+        <p class="small mute">Sure who it is already? Call the vote right now. You get <b>+1</b> if the imposter is caught, <b>−1</b> if not.</p>
+        <button class="r" id="btnEmerg">Call emergency meeting</button>
+      </div>
     </div>
   </section>
 
   <!-- VOTE -->
   <section id="s-vote" hidden>
-    <h2>Who's the imposter?</h2>
+    <div class="emerg" id="emergBox" hidden></div>
+    <h2 id="voteTitle">Who's the imposter?</h2>
+    <div class="talk" id="talkBox" hidden></div>
     <p class="mute">Tap the player you think was sabotaging. You can't vote for yourself.</p>
     <div class="votes" id="voteGrid"></div>
     <div style="height:12px"></div>
@@ -160,6 +192,10 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
       <p class="small">Your task: <b id="impTask"></b></p>
       <div class="row"><button class="g sm" id="btnDid">I did my task</button><button class="r sm" id="btnDidnt">I didn't</button></div>
       <p class="small mute" id="impStatus"></p>
+      <p class="small" style="margin-bottom:6px">📸 Proof (optional): add a screenshot – everyone sees it at the reveal.</p>
+      <input type="file" id="inProof" accept="image/*" style="font-size:14px;padding:8px">
+      <p class="small mute" id="proofStatus"></p>
+      <p class="small mute" id="partnerLine" hidden></p>
     </div>
     <div class="bar"><i id="voteBar" style="width:0"></i></div>
     <p class="small mute" id="voteTxt"></p>
@@ -170,7 +206,8 @@ ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-s
     <div class="banner" id="banner"></div>
     <div class="card"><h3>Votes</h3><div class="res" id="tally"></div></div>
     <div class="card"><h3>Points this round</h3><div id="pts"></div></div>
-    <div class="card"><h3>Scoreboard</h3><div id="scores2"></div></div>
+    <div class="card"><h3>Tonight</h3><div id="scores2"></div></div>
+    <div class="card"><h3>🏆 Season</h3><div id="season2"></div></div>
     <button class="big g" id="btnAgain">Back to room – play again</button>
   </section>
 
@@ -198,6 +235,18 @@ const TASKS=[
  "Steal the ball from your teammate 5 times","Go for 3 fake aerials that miss","Stay in your own half for a whole minute",
  "Hit the ball into your own corner 3 times","Make your team concede in the last 30 seconds","Get the MVP while losing"
 ];
+const PACKS={classic:TASKS,
+ mechanics:["Do 3 ceiling touches","Hit 2 air dribble attempts","Try a flip reset","Speedflip every kickoff","Hit a flick on an enemy defender",
+  "Do 5 half-flips","Score off the backboard","Make 2 power shots off the wall","Do a double touch attempt","Wavedash 5 times"],
+ troll:["Bump your teammate 3 times","Score an own goal without getting caught","Spam 'What a save!' after every enemy goal","Go for 3 fake aerials that miss",
+  "Park in a corner for 15 seconds","Drive backwards through a whole kickoff","Steal the ball from your teammate 5 times","Say 'Wow!' after your own misses",
+  "Take every big boost on your teammates' side","Stand still for 10 seconds like you lagged"],
+ subtle:["Miss 2 open nets","Never touch a big boost pad (100)","Have 0 shots on goal the whole game","Lose every kickoff on purpose","Let the other team score 3 goals",
+  "Make your team concede in the last 30 seconds","Stay in your own half for a whole minute","Whiff the ball 3 times","Never go for an aerial","Finish last on the scoreboard"]};
+const PACK_NAMES={classic:"Classic",mechanics:"Mechanics",troll:"Troll",subtle:"Subtle",mix:"Mix of all",custom:"Custom"};
+const CHAOS=["No boosting on kickoffs","Ball-cam OFF for everyone","No big boost pads – small pads only","No jumping on kickoffs",
+ "No air rolling","Everyone celebrates goals with 'Wow!'","Last touch before a goal must be off the wall","Everyone drives Octane",
+ "No demos allowed","Say 'Nice shot!' after every shot – even the enemy's","Only one player may be in the attacking half","Kickoff taker must fake (don't touch the ball)"];
 const BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
 const COLORS=["#2f8cff","#ff7a1a","#27d17f","#b46cff","#ff3b5c","#00c2d1","#f5c400","#ff5fb2"];
 const $=id=>document.getElementById(id);
@@ -212,12 +261,13 @@ const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${es
 
 let myId=store.get("sl_id"); if(!myId){myId=rid();store.set("sl_id",myId)}
 let me={name:store.get("sl_name")||""};
-const APP=3; // bump on every release: older open tabs reload themselves when they see a newer player
+const APP=4; // bump on every release: older open tabs reload themselves when they see a newer player
 const BOSS="epstein"; // this name is always the host when they're in the room
 const nkey=n=>String(n||"").trim().toLowerCase();
 let claims={}; // name -> player id that owns it (first device to use a name keeps it)
 const ACTIVE=25000,STAY=20*60000; // seen in last 25s = active (can host); kept in room for 20 min while away (phone locked / tabbed into RL)
 let client=null,P="",pres={},state=null,joinedAt=+store.get("sl_joined")||0,inRoom=store.get("sl_room")==="1"&&Date.now()-joinedAt<6*3600000;
+let season=null,proofs={},myProofKey="",played={},muted=store.get("sl_mute")==="1";
 let syncAt=Infinity,hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun")||0,spinning=false,roleHidden=false;
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
@@ -232,7 +282,7 @@ function connect(){
   let ok=false;
   const failT=setTimeout(()=>{if(!ok){brokerIdx++;toast("Trying another server…");connect()}},9000);
   client.on("connect",()=>{ok=true;syncAt=Date.now()+3500;clearTimeout(failT);connected=true;setNet();
-    client.subscribe([P+"/p/+",P+"/state",P+"/act",P+"/n/+"]);beat()});
+    client.subscribe([P+"/p/+",P+"/state",P+"/act",P+"/n/+",P+"/season",P+"/proof/+"]);beat()});
   client.on("close",()=>{connected=false;setNet()});
   client.on("offline",()=>{connected=false;setNet()});
   client.on("message",onMsg);
@@ -259,8 +309,12 @@ function onMsg(topic,buf,pk){
     if(!d)return;
     if(state&&(+d.ver||0)<APP)return; // ignore states from old cached versions of the page
     if(!(pk&&pk.retain)&&pres[d.host])pres[d.host].seen=Date.now(); // the host is clearly here
-    if(!state||d.v>=state.v||d.host!==state.host)state=d;
+    if(!state||d.v>=state.v||d.host!==state.host)state=norm(d);
     onChange();
+  }else if(t==="/season"){
+    if(d&&d.p&&(!season||d.v>=season.v)){season=d;render()}
+  }else if(t.startsWith("/proof/")){
+    const id=t.slice(7);if(d&&d.img&&String(d.img).startsWith("data:image/"))proofs[id]=d;else delete proofs[id];render();
   }else if(t==="/act"){ if(d&&isHost())hostAct(d) }
 }
 function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id].seen>STAY)delete pres[id]}
@@ -278,7 +332,16 @@ function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state
 function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
 
 /* ---------- host logic ---------- */
-function fresh(){return {v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],tasks:savedTasks(),ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
+function defCfg(){let c={};try{c=JSON.parse(store.get("sl_cfg"))||{}}catch(e){}
+  return {imps:c.imps===2?2:1,talk:[0,30,60,90].includes(c.talk)?c.talk:0,chaos:[0,1,2].includes(c.chaos)?c.chaos:0,
+    pack:PACK_NAMES[c.pack]?c.pack:(store.get("sl_tasks")?"custom":"classic")}}
+function norm(s){ // fill in fields from older versions
+  if(!s.cfg)s.cfg=defCfg();
+  if(!s.did||typeof s.did!=="object")s.did={};
+  if(!s.scores)s.scores={};if(!s.names)s.names={};if(!s.votes)s.votes={};if(!s.ready)s.ready=[];if(!s.startVotes)s.startVotes=[];if(!s.players)s.players=[];
+  const R=s.res;if(R&&!R.imps){R.imps=[R.imp];R.tasks={[R.imp]:R.task};R.did={[R.imp]:!!R.did}}
+  return s}
+function fresh(){return {cfg:defCfg(),v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],tasks:savedTasks(),ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
 function hostPublish(){state.v=(state.v||0)+1;state.host=myId;state.ver=APP;pub("/state",state,true);render()}
 function hostAct(a){
   if(!state)state=fresh();
@@ -286,8 +349,10 @@ function hostAct(a){
   if(a.t==="start"&&s.phase==="lobby"&&!s.startVotes.includes(id))s.startVotes.push(id);
   else if(a.t==="unstart")s.startVotes=s.startVotes.filter(x=>x!==id);
   else if(a.t==="ready"&&s.phase==="play"&&!s.ready.includes(id))s.ready.push(id);
-  else if(a.t==="vote"&&s.phase==="vote"&&s.players.includes(id))s.votes[id]=a.target===null?null:String(a.target);
-  else if(a.t==="did"&&s.phase==="vote"&&dec(s.r)[id]!==undefined)s.did=!!a.val;
+  else if(a.t==="vote"&&s.phase==="vote"&&s.players.includes(id)&&Date.now()>=(s.voteAt||0)-3000)s.votes[id]=a.target===null?null:String(a.target);
+  else if(a.t==="did"&&(s.phase==="vote"||s.phase==="play")&&dec(s.r)[id]!==undefined)s.did[id]=!!a.val;
+  else if(a.t==="emerg"&&s.phase==="play"&&s.players.includes(id))toVote(id);
+  else if(a.t==="cfg"&&id===myId&&a.cfg){const c=a.cfg;s.cfg={imps:c.imps===2?2:1,talk:+c.talk||0,chaos:+c.chaos||0,pack:PACK_NAMES[c.pack]?c.pack:"classic"};store.set("sl_cfg",JSON.stringify(s.cfg))}
   else if(a.t==="again"&&s.phase==="reveal"){s.phase="lobby";s.startVotes=[];s.res=null}
   else if(a.t==="force"&&id===myId)force();
   else return;
@@ -295,12 +360,13 @@ function hostAct(a){
 }
 function force(){const s=state;
   if(s.phase==="lobby"&&liveIds().length>=2)startRound();
-  else if(s.phase==="play")s.phase="vote";
-  else if(s.phase==="vote")reveal();
+  else if(s.phase==="play")toVote();
+  else if(s.phase==="vote"){if(Date.now()<(s.voteAt||0))s.voteAt=Date.now();else reveal()}
   else if(s.phase==="reveal"){s.phase="lobby";s.startVotes=[];s.res=null}}
 function hostCheck(changed){
   if(!isHost())return;
   if(!state)state=fresh(),changed=true;
+  norm(state);
   if(!state.tasks){state.tasks=savedTasks();changed=true}
   const s=state,r=roomIds();
   if(s.phase==="lobby"){
@@ -309,33 +375,83 @@ function hostCheck(changed){
   }else{
     const act=s.players.filter(x=>r.includes(x));
     if(act.length<2&&s.phase!=="reveal"){s.phase="lobby";s.startVotes=[];s.res=null;changed=true}
-    else if(s.phase==="play"&&act.length&&act.every(x=>s.ready.includes(x))){s.phase="vote";changed=true}
+    else if(s.phase==="play"&&act.length&&act.every(x=>s.ready.includes(x))){toVote();changed=true}
     else if(s.phase==="vote"&&act.length&&act.every(x=>x in s.votes)){reveal();changed=true}
   }
   if(changed||s.host!==myId)hostPublish();
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function taskPool(s){const k=s.cfg.pack;
+  if(k==="custom")return s.tasks&&s.tasks.length?s.tasks:TASKS;
+  if(k==="mix")return [...new Set([].concat(...Object.values(PACKS)))];
+  return PACKS[k]||TASKS}
+function toVote(by){const s=state;s.phase="vote";s.voteAt=Date.now()+(+s.cfg.talk||0)*1000;s.emerg=by||null;s.votes={}}
 function startRound(){
-  const s=state,ids=liveIds();
+  const s=state,ids=liveIds(),c=s.cfg;
   s.round++;s.players=ids;ids.forEach(i=>s.names[i]=nameOf(i));
-  const imp=ids[Math.random()*ids.length|0];
-  const pool=(s.tasks&&s.tasks.length?s.tasks:TASKS).slice(),wheel=shuffle(pool).slice(0,6);
-  s.wheel=wheel;s.r=enc({[imp]:Math.random()*wheel.length|0});
-  s.phase="play";s.ready=[];s.votes={};s.did=null;s.res=null;s.startVotes=[];s.spinAt=Date.now();
+  const n=c.imps===2&&ids.length>=4?2:1,imps=shuffle(ids.slice()).slice(0,n);
+  const wheel=shuffle(taskPool(s).slice()).slice(0,6),slots=shuffle(wheel.map((_,i)=>i)),roles={};
+  imps.forEach((id,k)=>roles[id]=slots[k%slots.length]);
+  s.wheel=wheel;s.r=enc(roles);s.nImp=n;
+  s.chaos=c.chaos===2||(c.chaos===1&&Math.random()<.5)?CHAOS[Math.random()*CHAOS.length|0]:null;
+  s.phase="play";s.ready=[];s.votes={};s.did={};s.res=null;s.startVotes=[];s.spinAt=Date.now();s.emerg=null;s.voteAt=0;
 }
 function reveal(){
-  const s=state,roles=dec(s.r),imp=Object.keys(roles)[0],task=s.wheel[roles[imp]];
+  const s=state,roles=dec(s.r),imps=Object.keys(roles),tasks={},did={};
+  imps.forEach(i=>{tasks[i]=s.wheel[roles[i]];did[i]=!!s.did[i]});
   const tally={};for(const v of Object.values(s.votes))if(v)tally[v]=(tally[v]||0)+1;
   const top=Math.max(0,...Object.values(tally));const leaders=Object.keys(tally).filter(k=>tally[k]===top);
-  const ejected=top>0&&leaders.length===1?leaders[0]:null,caught=ejected===imp;
+  const ejected=top>0&&leaders.length===1?leaders[0]:null,caught=imps.includes(ejected);
   const pts={};
   for(const p of s.players){
-    if(p===imp){pts[p]=(caught?0:2)+(s.did?1:0)}
-    else pts[p]=(s.votes[p]===imp?1:0)+(caught?1:0);
+    if(imps.includes(p))pts[p]=(ejected===p?0:2)+(did[p]?1:0);
+    else pts[p]=(imps.includes(s.votes[p])?1:0)+(caught?1:0)+(s.emerg===p?(caught?1:-1):0);
   }
   for(const p in pts)s.scores[p]=(s.scores[p]||0)+pts[p];
-  s.res={imp,task,did:!!s.did,tally,ejected,caught,pts};s.phase="reveal";
+  s.res={imps,tasks,did,tally,ejected,caught,pts,emerg:s.emerg||null,key:s.spinAt};s.phase="reveal";
+  addSeason(s);
 }
+/* ---------- season (saved across nights, by name) ---------- */
+function newSeason(v){return {v:v||0,started:Date.now(),p:{}}}
+function addSeason(s){
+  if(!season){try{season=JSON.parse(store.get("sl_season"))}catch(e){}if(!season||!season.p)season=newSeason()}
+  const R=s.res;
+  for(const id of s.players){const k=nkey(nameOf(id));if(!k||k==="?")continue;
+    const e=season.p[k]||(season.p[k]={name:nameOf(id),pts:0,games:0,imp:0,esc:0,right:0,tasks:0});
+    e.name=nameOf(id);e.games++;e.pts+=R.pts[id]||0;
+    if(R.imps.includes(id)){e.imp++;if(R.ejected!==id)e.esc++;if(R.did[id])e.tasks++}
+    else if(R.imps.includes(s.votes[id]))e.right++}
+  pubSeason()}
+function pubSeason(){season.v=(season.v||0)+1;store.set("sl_season",JSON.stringify(season));pub("/season",season,true)}
+const pl=(n,w)=>n+" "+w+(n===1?"":"s");
+function seasonHtml(){
+  const L=season?Object.values(season.p).filter(e=>e.games>0):[];
+  if(!L.length)return '<p class="small mute">No games yet this season.</p>';
+  const best=(f,min)=>{const t=L.slice().sort((a,b)=>f(b)-f(a))[0];return t&&f(t)>=(min||1)?t:null};
+  const T=[["👑 MVP",best(e=>e.pts),e=>pl(e.pts,"pt")],["🎭 Best Liar",best(e=>e.esc),e=>pl(e.esc,"escape")],
+    ["🕵️ Detective",best(e=>e.right),e=>pl(e.right,"right vote")],["✅ Task Master",best(e=>e.tasks),e=>pl(e.tasks,"task")]].filter(x=>x[1]);
+  return `<div class="titles">${T.map(([t,e,f])=>`<span>${t}: <b>${esc(e.name)}</b> (${f(e)})</span>`).join("")}</div>`+
+    L.sort((a,b)=>b.pts-a.pts).map((e,i)=>`<div class="score"><span>${i+1}. ${esc(e.name)}<span class="st">${pl(e.games,"game")} · imposter ${e.imp}× · ${pl(e.right,"right vote")}</span></span><b>${e.pts}</b></div>`).join("")+
+    `<p class="small mute" style="margin-top:8px">Season since ${new Date(season.started).toLocaleDateString()}</p>`}
+
+/* ---------- sounds (made in the browser, no files) ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+addEventListener("pointerdown",ac,{once:false,passive:true});
+function tone(f,t0,dur,type,vol,f2){const a=ac();if(!a||muted)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.05)}
+const SND={
+  tick:()=>tone(1400,0,.03,"square",.05),
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.12,.35,"triangle",.22)),
+  lose:()=>[392,311,247,196].forEach((f,i)=>tone(f,i*.2,.5,"sawtooth",.09)),
+  alarm:()=>{for(let i=0;i<4;i++){tone(880,i*.36,.18,"square",.08);tone(660,i*.36+.18,.18,"square",.08)}},
+  go:()=>{tone(660,0,.12,"square",.1);tone(990,.14,.25,"square",.1)},
+  imp:()=>{tone(110,0,.9,"sawtooth",.12,70);tone(220,.05,.6,"triangle",.08,140)},
+  crew:()=>{tone(523,0,.2,"triangle",.18);tone(784,.15,.35,"triangle",.18)}};
+function sndOnce(k,name){if(played[k])return;played[k]=1;SND[name]()}
+function setSoundBtn(){$("btnSound").textContent=muted?"🔇":"🔊"}
 
 /* ---------- wheel ---------- */
 const cv=$("wheel"),cx=cv.getContext("2d");let angle=0;
@@ -368,13 +484,19 @@ function spin(){
   const target=angleFor(targetIndex()),start=angle%(2*Math.PI),jitter=(Math.random()-.5)*0.35*(2*Math.PI/12);
   const end=target+jitter-2*Math.PI*6,dur=5200,t0=performance.now();
   const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const segA=2*Math.PI/slices().length;let lastSeg=null;
   function step(t){const k=reduce?1:Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);angle=start+(end-start)*e;drawWheel();
-    if(k<1)requestAnimationFrame(step);else{spinning=false;spunRound=state.round;store.set("sl_spun",spunRound);render()}}
+    const seg=Math.floor(angle/segA);if(lastSeg!==null&&seg!==lastSeg)SND.tick();lastSeg=seg;
+    if(k<1)requestAnimationFrame(step);else{spinning=false;spunRound=state.round;store.set("sl_spun",spunRound);SND[myRole()?"imp":"crew"]();render()}}
   requestAnimationFrame(step);
 }
 
 /* ---------- render ---------- */
 function myRole(){if(!state||!state.r)return null;const roles=dec(state.r);return roles[myId]!==undefined?state.wheel[roles[myId]]:null}
+function partners(){if(!state||!state.r)return [];return Object.keys(dec(state.r)).filter(x=>x!==myId)}
+function cfgText(c){if(!c)return "";return [c.imps===2?"2 imposters":"1 imposter",c.talk?c.talk+"s discussion":"no discussion timer",
+  ["no chaos","chaos sometimes","chaos every round"][c.chaos||0],PACK_NAMES[c.pack]+" tasks"].join(" · ")}
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}
 function pplList(list,extra){return list.map(p=>`<li>${avatar(p.id,p.name)}<span class="nm">${esc(p.name)}${p.id===myId?" (you)":""}</span>${extra(p)}</li>`).join("")||'<li class="mute">Nobody yet</li>'}
 function scoresHtml(){const s=(state&&state.scores)||{};const rows=Object.keys(s).sort((a,b)=>s[b]-s[a]);
   return rows.map((id,i)=>`<div class="score"><span>${i===0?"🏆 ":""}${esc(nameOf(id))}</span><b>${s[id]}</b></div>`).join("")}
@@ -399,7 +521,12 @@ function render(){
       $("startBar").style.width=(L.length?n/L.length*100:0)+"%";
       $("startTxt").textContent=L.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${L.length} voted to start – starts when everyone here votes.`;
       $("btnStart").textContent=voted?"Cancel my start vote":"Vote to start";$("btnStart").className="big "+(voted?"ghost":"g")}
-    const host=isHost();$("taskCard").hidden=!host;
+    const host=isHost(),cfg=(state&&state.cfg)||defCfg();
+    $("cfgLine").textContent="⚙️ "+cfgText(cfg);
+    $("setCard").hidden=!host;$("taskCard").hidden=!host||cfg.pack!=="custom";
+    if(host&&document.activeElement.tagName!=="SELECT"){$("cfImps").value=cfg.imps;$("cfTalk").value=cfg.talk;$("cfChaos").value=cfg.chaos;$("cfPack").value=cfg.pack}
+    $("seasonCard").hidden=!season;H("season").html=seasonHtml();$("btnNewSeason").hidden=!host;
+    if(myProofKey&&proofs[myId]){pub("/proof/"+myId,null,true);delete proofs[myId];myProofKey=""}
     if(host){const tl=(state&&state.tasks)||TASKS;H("taskList").html=tl.map((t,i)=>`<li><span class="nm" style="white-space:normal">${esc(t)}</span><button class="r sm" data-del="${i}" aria-label="Remove">✕</button></li>`).join("")||'<li class="mute">No tasks – add some, or the default ones are used.</li>'}
     $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;H("scores").html=scoresHtml();
     return;
@@ -407,13 +534,15 @@ function render(){
   if(!inRound){show("s-wait");return}
   if(phase==="play"){
     show("s-play");$("roundNo").textContent=state.round;
+    $("chaosBox").hidden=!state.chaos;if(state.chaos)H("chaosBox").html=`<b>⚡ CHAOS RULE – everyone</b><div style="font-size:19px;font-weight:800;margin-top:4px">${esc(state.chaos)}</div>`;
     if(!spinning){
       if(spunRound!==state.round&&Date.now()-(state.spinAt||0)<60000){drawWheel();spin();return}
       if(spunRound!==state.round){angle=angleFor(targetIndex());spunRound=state.round}
       drawWheel();$("roleBox").hidden=false;
       const task=myRole(),rc=$("roleCard");
       rc.className="role "+(task?"imp":"crew")+(roleHidden?" hidecard":"");
-      rc.innerHTML=task?`<div class="mute">You are the</div><h2 style="color:var(--red)">IMPOSTER</h2><div class="task">${esc(task)}</div><p class="small mute">Don't get caught. Act normal.</p>`
+      const pt=partners();
+      rc.innerHTML=task?`<div class="mute">You are the</div><h2 style="color:var(--red)">IMPOSTER</h2><div class="task">${esc(task)}</div>${pt.length?`<p class="small">🤝 Your partner: <b>${pt.map(x=>esc(nameOf(x))).join(", ")}</b> – win together</p>`:""}<p class="small mute">Don't get caught. Act normal.</p>`
         :`<div class="mute">You are</div><h2 style="color:#8cc0ff">CREW</h2><div class="task">Win the match & spot the imposter</div><p class="small mute">Watch who's acting weird…</p>`;
       $("btnHide").textContent=roleHidden?"Show my role":"Hide my role";
       const act=state.players.filter(x=>rIds.includes(x)),n=act.filter(x=>state.ready.includes(x)).length,me_r=state.ready.includes(myId);
@@ -424,29 +553,40 @@ function render(){
     return;
   }
   if(phase==="vote"){
-    show("s-vote");const mv=state.votes[myId];
-    H("voteGrid").html=state.players.filter(x=>x!==myId).map(id=>`<button data-v="${esc(id)}" class="${mv===id?"sel":""}">${avatar(id,nameOf(id))}<span>${esc(nameOf(id))}</span>${rIds.includes(id)?"":'<span class="tag">left</span>'}</button>`).join("");
-    $("btnSkip").className=(myId in state.votes&&mv===null)?"o":"ghost";
+    show("s-vote");const mv=state.votes[myId],wait=(state.voteAt||0)-Date.now(),locked=wait>0;
+    if(state.emerg)sndOnce("e"+state.spinAt,"alarm");
+    $("emergBox").hidden=!state.emerg;if(state.emerg)$("emergBox").textContent=`🚨 ${nameOf(state.emerg)} called an emergency meeting!`;
+    $("talkBox").hidden=!locked;if(locked)$("talkBox").textContent=`🗣️ Discuss! Voting opens in ${mmss(wait)}`;
+    else if(state.voteAt&&state.cfg&&state.cfg.talk)sndOnce("g"+state.spinAt,"go");
+    $("voteTitle").textContent=locked?"Talk it out…":"Who's the imposter?";
+    H("voteGrid").html=state.players.filter(x=>x!==myId).map(id=>`<button data-v="${esc(id)}" ${locked?"disabled":""} class="${mv===id?"sel":""}">${avatar(id,nameOf(id))}<span>${esc(nameOf(id))}</span>${rIds.includes(id)?"":'<span class="tag">left</span>'}</button>`).join("");
+    $("btnSkip").className=(myId in state.votes&&mv===null)?"o":"ghost";$("btnSkip").disabled=locked;
     const task=myRole();$("impBox").hidden=!task;
-    if(task){$("impTask").textContent=task;$("impStatus").textContent=state.did===null||state.did===undefined?"Tell the game honestly – it's only revealed at the end.":(state.did?"Marked: done ✔":"Marked: not done")}
+    if(task){const dd=state.did[myId];$("impTask").textContent=task;$("impStatus").textContent=dd===undefined?"Tell the game honestly – it's only revealed at the end.":(dd?"Marked: done ✔":"Marked: not done");
+      const pf=proofs[myId];$("proofStatus").textContent=pf&&pf.key===state.spinAt?"Screenshot uploaded ✔ (you can replace it)":"";
+      const pt=partners();$("partnerLine").hidden=!pt.length;$("partnerLine").textContent="🤝 Partner: "+pt.map(nameOf).join(", ")}
     const act=state.players.filter(x=>rIds.includes(x)),n=act.filter(x=>x in state.votes).length;
     $("voteBar").style.width=(act.length?n/act.length*100:0)+"%";
     $("voteTxt").textContent=`${n} / ${act.length} voted`+(myId in state.votes?" – you can still change your vote":"");
     return;
   }
   if(phase==="reveal"&&state.res){
-    show("s-reveal");const R=state.res,iWasImp=R.imp===myId,crewWon=R.caught;
-    const won=iWasImp?!R.caught:crewWon;
+    show("s-reveal");const R=state.res,iWasImp=R.imps.includes(myId),two=R.imps.length>1;
+    const won=iWasImp?R.ejected!==myId:R.caught;
+    sndOnce("r"+(R.key||state.round),won?"win":"lose");
     $("banner").className="banner "+(won?"win":"lose");
     H("banner").html=`<div>${R.ejected?esc(nameOf(R.ejected))+" was voted out":"Nobody was voted out (tie / skip)"}</div>
-      <h2>${R.caught?"Imposter caught!":"The imposter got away!"}</h2>
-      <div style="margin-top:8px">The imposter was <b>${esc(nameOf(R.imp))}</b> – task: “${esc(R.task)}” ${R.did?"(done ✔)":"(not done)"}</div>`;
+      <h2>${R.caught?(two?"An imposter was caught!":"Imposter caught!"):(two?"The imposters got away!":"The imposter got away!")}</h2>
+      <div style="margin-top:8px">${two?"The imposters were":"The imposter was"}:</div>
+      ${R.imps.map(id=>{const pf=proofs[id];return `<div class="improw"><b>${esc(nameOf(id))}</b> – task: “${esc(R.tasks[id])}” ${R.did[id]?"(done ✔)":"(not done)"}
+        ${pf&&pf.key===R.key?`<img class="proof" src="${esc(pf.img)}" alt="Proof screenshot from ${esc(nameOf(id))}">`:""}</div>`}).join("")}
+      ${R.emerg?`<div class="small" style="margin-top:8px">🚨 Emergency meeting called by ${esc(nameOf(R.emerg))}: ${R.caught?"+1 bonus":"−1 penalty"}</div>`:""}`;
     const max=Math.max(1,...Object.values(R.tally));
     H("tally").html=state.players.map(id=>{const c=R.tally[id]||0,who=Object.keys(state.votes).filter(v=>state.votes[v]===id).map(nameOf).join(", ");
-      return `<div class="r"><span>${esc(nameOf(id))}${id===R.imp?" 🔪":""}</span><div><div class="b" style="width:${c/max*100}%"></div><span class="small mute">${esc(who)}</span></div><b>${c}</b></div>`}).join("");
+      return `<div class="r"><span>${esc(nameOf(id))}${R.imps.includes(id)?" 🔪":""}</span><div><div class="b" style="width:${c/max*100}%"></div><span class="small mute">${esc(who)}</span></div><b>${c}</b></div>`}).join("");
     H("pts").html=state.players.map(id=>`<div class="score"><span>${esc(nameOf(id))}</span><b>+${R.pts[id]||0}</b></div>`).join("")+
-      '<p class="small mute">Crew: +1 for voting the imposter, +1 if the imposter is caught. Imposter: +2 if not caught, +1 if task done.</p>';
-    H("scores2").html=scoresHtml();
+      '<p class="small mute">Crew: +1 for voting an imposter, +1 if an imposter is voted out (emergency caller: +1 / −1 more). Imposter: +2 if not voted out, +1 if task done.</p>';
+    H("scores2").html=scoresHtml();H("season2").html=seasonHtml();
   }
 }
 
@@ -479,6 +619,22 @@ $("voteGrid").onclick=e=>{const b=e.target.closest("button[data-v]");if(b)send("
 $("btnSkip").onclick=()=>send("vote",{target:null});
 $("btnDid").onclick=()=>send("did",{val:true});$("btnDidnt").onclick=()=>send("did",{val:false});
 $("btnAgain").onclick=()=>send("again");
+$("btnEmerg").onclick=()=>{if(confirm("Call an emergency meeting? Voting starts for everyone right now.\n+1 if the imposter is caught, −1 if not."))send("emerg")};
+for(const id of ["cfImps","cfTalk","cfChaos","cfPack"])$(id).onchange=()=>{
+  send("cfg",{cfg:{imps:+$("cfImps").value,talk:+$("cfTalk").value,chaos:+$("cfChaos").value,pack:$("cfPack").value}});$(id).blur()};
+$("btnNewSeason").onclick=()=>{if(!isHost()||!confirm("Start a new season? The season leaderboard goes back to zero."))return;season=newSeason(season&&season.v);pubSeason();render()};
+$("btnSound").onclick=()=>{muted=!muted;store.set("sl_mute",muted?"1":"0");setSoundBtn();if(!muted)SND.go()};setSoundBtn();
+$("inProof").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!state||!myRole())return;
+  $("proofStatus").textContent="Uploading…";
+  const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{URL.revokeObjectURL(u);let w=img.naturalWidth,h=img.naturalHeight,q=.7,out="";
+    for(let m=960;m>=320;m=Math.round(m*.75)){const k=Math.min(1,m/Math.max(w,h));const c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);out=c.toDataURL("image/jpeg",q);if(out.length<150000)break;q=.55}
+    if(out.length>=150000){$("proofStatus").textContent="That picture is too big – try a smaller screenshot.";return}
+    const d={key:state.spinAt,img:out};proofs[myId]=d;myProofKey=String(state.spinAt);pub("/proof/"+myId,d,true);render()};
+  img.onerror=()=>{$("proofStatus").textContent="Couldn't read that picture."};img.src=u};
+// redraw the discussion countdown every second
+setInterval(()=>{if(state&&state.phase==="vote"&&!document.hidden&&(state.voteAt||0)>Date.now()-1500)render()},1000);
 $("btnForce").onclick=e=>{e.preventDefault();send("force")};
 function savedTasks(){try{const t=JSON.parse(store.get("sl_tasks"));if(Array.isArray(t)&&t.length)return t.map(String).slice(0,40)}catch(e){}return TASKS.slice()}
 function setTasks(t){if(!isHost()||!state)return;state.tasks=t;store.set("sl_tasks",JSON.stringify(t));hostPublish()}
