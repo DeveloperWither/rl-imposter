@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sus League – Rocket League Imposter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b1c;--card:#111a36;--line:#22305e;--ink:#eef3ff;--mute:#93a3cf;--blue:#2f8cff;--orange:#ff7a1a;--red:#ff3b5c;--green:#27d17f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;
+ background:radial-gradient(ellipse at 15% -10%,#1b3fa055,transparent 55%),radial-gradient(ellipse at 90% 110%,#ff7a1a33,transparent 55%),var(--bg);overflow-x:clip}
+h1,h2,h3{font-family:"Russo One",sans-serif;font-weight:400;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(36px,8vw,56px)}h1 b{color:var(--orange);font-weight:400}h1 i{color:var(--blue);font-style:normal}
+h2{font-size:26px}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.top .logo{font-family:"Russo One";font-size:20px}.top .logo b{color:var(--orange);font-weight:400}
+.pill{font-size:13px;padding:4px 10px;border-radius:99px;background:#ffffff12;color:var(--mute);white-space:nowrap}
+.pill.on{color:var(--green)}.pill.off{color:var(--red)}
+.card{background:linear-gradient(180deg,#14204299,#0e1630cc);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+label{display:block;font-weight:600;margin:10px 0 6px}
+input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:#0a1128;color:var(--ink)}
+input:focus{outline:none;border-color:var(--blue)}
+button{font:inherit;font-weight:800;font-size:17px;min-height:48px;padding:10px 18px;border-radius:14px;border:0;cursor:pointer;color:#fff;background:var(--blue);transition:transform .1s,filter .2s}
+button:hover{filter:brightness(1.1)}button:active{transform:scale(.97)}button:focus-visible{outline:3px solid #fff}
+button.o{background:var(--orange)}button.g{background:var(--green);color:#04210f}button.r{background:var(--red)}
+button.ghost{background:#ffffff14;color:var(--ink)}button.sm{min-height:38px;font-size:14px;padding:6px 12px}
+button:disabled{opacity:.45;cursor:default;transform:none}
+.big{width:100%;font-size:20px;min-height:58px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.mute{color:var(--mute)}.small{font-size:14px}
+ul.ppl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.ppl li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0a1128;border:1px solid var(--line)}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:"Russo One";flex:none;color:#fff}
+ul.ppl .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;background:#ffffff14;color:var(--mute);white-space:nowrap}
+.tag.ok{background:#27d17f22;color:var(--green)}.tag.room{background:#2f8cff22;color:#8cc0ff}.tag.host{background:#ff7a1a22;color:var(--orange)}
+.bar{height:10px;border-radius:99px;background:#ffffff14;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--orange));transition:width .3s}
+.wheelbox{position:relative;width:min(88vw,420px);aspect-ratio:1;margin:6px auto 14px}
+.wheelbox canvas{width:100%;height:100%;display:block}
+.pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;filter:drop-shadow(0 3px 4px #0009);z-index:2}
+.role{text-align:center;padding:22px 16px;border-radius:18px;border:2px solid}
+.role.crew{border-color:var(--blue);background:#2f8cff1a}.role.imp{border-color:var(--red);background:#ff3b5c1f}
+.role h2{font-size:34px;margin:0}.role .task{font-size:22px;font-weight:800;margin-top:8px}
+.hidecard{filter:blur(14px);user-select:none}
+.votes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.votes button{background:#0a1128;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;min-height:110px}
+.votes button.sel{border-color:var(--orange);background:#ff7a1a22}
+.res{display:grid;gap:8px}.res .r{display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center}
+.res .r .b{height:22px;border-radius:6px;background:var(--orange);min-width:3px}
+.score{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.banner{text-align:center;padding:24px 14px;border-radius:18px;margin-bottom:14px}
+.banner.win{background:linear-gradient(135deg,#2f8cff,#1a4fc0)}.banner.lose{background:linear-gradient(135deg,#ff3b5c,#b0153a)}
+.banner h2{font-size:clamp(28px,6vw,40px);margin:0}
+.hero{display:grid;place-items:center;margin:10px 0 18px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><span class="logo">SUS <b>LEAGUE</b></span><span id="net" class="pill off">● offline</span></div>
+
+  <!-- NAME -->
+  <section id="s-name">
+    <div class="hero">
+      <svg viewBox="0 0 320 150" width="300" aria-hidden="true">
+        <ellipse cx="160" cy="138" rx="130" ry="8" fill="#000" opacity=".4"/>
+        <path d="M40 110 L60 70 Q70 55 95 52 L190 48 Q215 47 235 62 L270 85 Q290 92 292 108 L290 118 L40 118 Z" fill="#2f8cff"/>
+        <path d="M100 56 L185 52 Q205 52 220 64 L235 80 L95 84 Z" fill="#0b1430"/>
+        <path d="M150 60 L170 59 L168 80 L148 81 Z" fill="#2f8cff"/>
+        <circle cx="90" cy="118" r="24" fill="#111"/><circle cx="90" cy="118" r="11" fill="#555"/>
+        <circle cx="240" cy="118" r="24" fill="#111"/><circle cx="240" cy="118" r="11" fill="#555"/>
+        <path d="M40 100 L10 92 L8 112 L40 112Z" fill="#ff7a1a"/><path d="M8 96 L-20 90 L-18 110 L8 108Z" fill="#ffb15e" opacity=".7"/>
+        <text x="186" y="40" font-family="Russo One" font-size="34" fill="#ff3b5c">?</text>
+      </svg>
+    </div>
+    <h1>Who's the <b>imposter</b> in your <i>lobby</i>?</h1>
+    <p class="mute">One of you gets a secret sabotage task. Play your match, then vote out the imposter.</p>
+    <form id="nameForm" class="card" autocomplete="off">
+      <label for="inName">Your name</label>
+      <input id="inName" maxlength="16" placeholder="e.g. Zen" required>
+      <label for="inCode">Crew code <span class="mute small">(everyone in your group types the same one)</span></label>
+      <input id="inCode" maxlength="20" placeholder="e.g. squad7" required>
+      <div style="height:14px"></div>
+      <button class="big o" type="submit">Let's go</button>
+    </form>
+  </section>
+
+  <!-- HOME / ROOM -->
+  <section id="s-home" hidden>
+    <h2 id="homeTitle">Lobby</h2>
+    <p class="mute small" id="homeSub"></p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Online now <span class="tag" id="onCount">0</span></h3>
+        <ul class="ppl" id="onlineList"></ul>
+      </div>
+      <div class="card">
+        <h3>In the room <span class="tag room" id="roomCount">0</span></h3>
+        <ul class="ppl" id="roomList"></ul>
+        <div style="height:12px"></div>
+        <button class="big" id="btnJoin">Join the room</button>
+        <div id="startBox" hidden>
+          <div class="bar"><i id="startBar" style="width:0"></i></div>
+          <p class="small mute" id="startTxt"></p>
+          <button class="big g" id="btnStart">Vote to start</button>
+          <div style="height:8px"></div>
+          <button class="ghost sm" id="btnLeave">Leave room</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="scoreCard" hidden><h3>Scoreboard</h3><div id="scores"></div></div>
+    <div class="card small mute">
+      <b>How it works:</b> everyone joins the room and votes start → the wheel spins → one player secretly gets an imposter task (like "get 5 demos") → play your Rocket League match → vote who you think the imposter was.
+    </div>
+  </section>
+
+  <!-- PLAY (wheel + role) -->
+  <section id="s-play" hidden>
+    <h2>Round <span id="roundNo"></span></h2>
+    <div class="wheelbox"><div class="pin"></div><canvas id="wheel" width="840" height="840"></canvas></div>
+    <div id="roleBox" hidden>
+      <div id="roleCard" class="role"></div>
+      <div class="row" style="justify-content:center;margin:10px 0"><button class="ghost sm" id="btnHide">Hide my role</button></div>
+      <div class="card">
+        <h3>Now go play your match 🏎️</h3>
+        <p class="mute small">When the match is over, everyone presses the button below. Voting starts when all players are ready.</p>
+        <div class="bar"><i id="readyBar" style="width:0"></i></div>
+        <p class="small mute" id="readyTxt"></p>
+        <button class="big o" id="btnReady">Match over – start voting</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VOTE -->
+  <section id="s-vote" hidden>
+    <h2>Who's the imposter?</h2>
+    <p class="mute">Tap the player you think was sabotaging. You can't vote for yourself.</p>
+    <div class="votes" id="voteGrid"></div>
+    <div style="height:12px"></div>
+    <button class="ghost" id="btnSkip">Skip vote</button>
+    <div class="card" id="impBox" hidden style="margin-top:14px;border-color:var(--red)">
+      <h3>🤫 Imposter only</h3>
+      <p class="small">Your task: <b id="impTask"></b></p>
+      <div class="row"><button class="g sm" id="btnDid">I did my task</button><button class="r sm" id="btnDidnt">I didn't</button></div>
+      <p class="small mute" id="impStatus"></p>
+    </div>
+    <div class="bar"><i id="voteBar" style="width:0"></i></div>
+    <p class="small mute" id="voteTxt"></p>
+  </section>
+
+  <!-- REVEAL -->
+  <section id="s-reveal" hidden>
+    <div class="banner" id="banner"></div>
+    <div class="card"><h3>Votes</h3><div class="res" id="tally"></div></div>
+    <div class="card"><h3>Points this round</h3><div id="pts"></div></div>
+    <div class="card"><h3>Scoreboard</h3><div id="scores2"></div></div>
+    <button class="big g" id="btnAgain">Back to room – play again</button>
+  </section>
+
+  <!-- WAITING (joined mid round) -->
+  <section id="s-wait" hidden>
+    <div class="card"><h2>Round in progress</h2><p class="mute">You'll be in the next round. Hang tight!</p>
+    <button class="ghost" id="btnLeave2">Back to lobby</button></div>
+  </section>
+
+  <p class="small mute" style="text-align:center;margin-top:24px">
+    <span id="meLine"></span> · <a href="#" id="btnRename" style="color:var(--mute)">change name/crew</a>
+    <span id="hostTools" hidden> · <a href="#" id="btnForce" style="color:var(--orange)">host: force next step</a></span>
+  </p>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{
+const TASKS=[
+ "Get 5 demos","Make the game go to overtime","Score an own goal without getting caught","Miss 2 open nets",
+ "Never touch a big boost pad (100)","Finish last on the scoreboard","Let the other team score 3 goals",
+ "Get demolished 3 times","Bump your teammate 3 times","Win by exactly 1 goal","Lose every kickoff on purpose",
+ "Have 0 shots on goal the whole game","Spam 'What a save!' after every enemy goal","Do 3 ceiling touches",
+ "Steal the ball from your teammate 5 times","Go for 3 fake aerials that miss","Stay in your own half for a whole minute",
+ "Hit the ball into your own corner 3 times","Make your team concede in the last 30 seconds","Get the MVP while losing"
+];
+const BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
+const COLORS=["#2f8cff","#ff7a1a","#27d17f","#b46cff","#ff3b5c","#00c2d1","#f5c400","#ff5fb2"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,s){try{return (s?sessionStorage:localStorage).getItem(k)}catch(e){return null}},set(k,v,s){try{(s?sessionStorage:localStorage).setItem(k,v)}catch(e){}}};
+const rid=()=>Math.random().toString(36).slice(2,10);
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).split("").reverse().join("");
+const dec=s=>{try{return JSON.parse(decodeURIComponent(escape(atob(s.split("").reverse().join("")))))}catch(e){return {}}};
+const colorOf=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const avatar=(id,name)=>`<span class="av" style="background:${colorOf(id)}">${esc((name||"?")[0].toUpperCase())}</span>`;
+
+let myId=store.get("sl_id",true); if(!myId){myId=rid();store.set("sl_id",myId,true)}
+let me={name:store.get("sl_name")||"",code:store.get("sl_code")||""};
+let client=null,P="",pres={},state=null,inRoom=store.get("sl_room",true)==="1",joinedAt=+store.get("sl_joined",true)||0;
+let hbTimer=null,brokerIdx=0,connected=false,spunRound=+store.get("sl_spun",true)||0,spinning=false,roleHidden=false;
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
+function show(id){for(const s of ["s-name","s-home","s-play","s-vote","s-reveal","s-wait"])$(s).hidden=s!==id}
+
+/* ---------- networking ---------- */
+function connect(){
+  if(client){try{client.end(true)}catch(e){}}
+  P="susleague-v1/"+me.code.toLowerCase().replace(/[^a-z0-9_-]/g,"");
+  const url=BROKERS[brokerIdx%BROKERS.length];
+  client=mqtt.connect(url,{clientId:"sl_"+myId+"_"+rid(),keepalive:20,reconnectPeriod:2500,connectTimeout:8000,clean:true,
+    will:{topic:P+"/p/"+myId,payload:"",retain:true,qos:0}});
+  let ok=false;
+  const failT=setTimeout(()=>{if(!ok){brokerIdx++;toast("Trying another server…");connect()}},9000);
+  client.on("connect",()=>{ok=true;clearTimeout(failT);connected=true;setNet();
+    client.subscribe([P+"/p/+",P+"/state",P+"/act"]);beat()});
+  client.on("close",()=>{connected=false;setNet()});
+  client.on("offline",()=>{connected=false;setNet()});
+  client.on("message",onMsg);
+}
+function setNet(){const n=$("net");n.textContent=connected?"● online":"● connecting…";n.className="pill "+(connected?"on":"off")}
+function pub(t,o,retain){if(client&&connected)client.publish(P+t,o==null?"":JSON.stringify(o),{retain:!!retain,qos:0})}
+function beat(){pub("/p/"+myId,{id:myId,name:me.name,inRoom,joinedAt,ts:Date.now()},true);pres[myId]={id:myId,name:me.name,inRoom,joinedAt,seen:Date.now()}}
+
+function onMsg(topic,buf){
+  const s=buf.toString(),t=topic.slice(P.length);
+  let d=null;if(s){try{d=JSON.parse(s)}catch(e){return}}
+  if(t.startsWith("/p/")){
+    const id=t.slice(3);
+    if(!d){delete pres[id]}
+    else if(id!==myId){if(Date.now()-(d.ts||0)>120000)return;
+      pres[id]={id,name:String(d.name||"?").slice(0,16),inRoom:!!d.inRoom,joinedAt:+d.joinedAt||0,seen:Date.now()}}
+    onChange();
+  }else if(t==="/state"){
+    if(d&&(!state||d.v>=state.v||d.host!==state.host))state=d;
+    onChange();
+  }else if(t==="/act"){ if(d&&isHost())hostAct(d) }
+}
+function prune(){const n=Date.now();for(const id in pres)if(id!==myId&&n-pres[id].seen>13000)delete pres[id]}
+function online(){prune();return Object.values(pres).sort((a,b)=>a.name.localeCompare(b.name))}
+function room(){return online().filter(p=>p.inRoom).sort((a,b)=>a.joinedAt-b.joinedAt||(a.id<b.id?-1:1))}
+function roomIds(){return room().map(p=>p.id)}
+function isHost(){const r=room();return inRoom&&r.length>0&&r[0].id===myId}
+function nameOf(id){return (pres[id]&&pres[id].name)||(state&&state.names&&state.names[id])||"?"}
+function send(type,extra){const a=Object.assign({from:myId,t:type},extra||{});if(isHost())hostAct(a);else pub("/act",a)}
+
+/* ---------- host logic ---------- */
+function fresh(){return {v:0,phase:"lobby",round:0,startVotes:[],players:[],names:{},r:"",wheel:[],ready:[],votes:{},did:null,res:null,scores:{},host:myId}}
+function hostPublish(){state.v=(state.v||0)+1;state.host=myId;pub("/state",state,true);render()}
+function hostAct(a){
+  if(!state)state=fresh();
+  const id=a.from,s=state;
+  if(a.t==="start"&&s.phase==="lobby"&&!s.startVotes.includes(id))s.startVotes.push(id);
+  else if(a.t==="unstart")s.startVotes=s.startVotes.filter(x=>x!==id);
+  else if(a.t==="ready"&&s.phase==="play"&&!s.ready.includes(id))s.ready.push(id);
+  else if(a.t==="vote"&&s.phase==="vote"&&s.players.includes(id))s.votes[id]=a.target===null?null:String(a.target);
+  else if(a.t==="did"&&s.phase==="vote"&&dec(s.r)[id]!==undefined)s.did=!!a.val;
+  else if(a.t==="again"&&s.phase==="reveal"){s.phase="lobby";s.startVotes=[];s.res=null}
+  else if(a.t==="force"&&id===myId)force();
+  else return;
+  hostCheck(true);
+}
+function force(){const s=state;
+  if(s.phase==="lobby"&&roomIds().length>=2)startRound();
+  else if(s.phase==="play")s.phase="vote";
+  else if(s.phase==="vote")reveal();
+  else if(s.phase==="reveal"){s.phase="lobby";s.startVotes=[];s.res=null}}
+function hostCheck(changed){
+  if(!isHost())return;
+  if(!state)state=fresh(),changed=true;
+  const s=state,r=roomIds();
+  if(s.phase==="lobby"){
+    const before=s.startVotes.length;s.startVotes=s.startVotes.filter(x=>r.includes(x));if(before!==s.startVotes.length)changed=true;
+    if(r.length>=2&&r.every(x=>s.startVotes.includes(x))){startRound();changed=true}
+  }else{
+    const act=s.players.filter(x=>r.includes(x));
+    if(s.phase==="play"&&act.length&&act.every(x=>s.ready.includes(x))){s.phase="vote";changed=true}
+    else if(s.phase==="vote"&&act.length&&act.every(x=>x in s.votes)){reveal();changed=true}
+  }
+  if(changed||s.host!==myId)hostPublish();
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function startRound(){
+  const s=state,ids=roomIds();
+  s.round++;s.players=ids;ids.forEach(i=>s.names[i]=nameOf(i));
+  const imp=ids[Math.random()*ids.length|0];
+  const wheel=shuffle(TASKS.slice()).slice(0,6);
+  s.wheel=wheel;s.r=enc({[imp]:Math.random()*6|0});
+  s.phase="play";s.ready=[];s.votes={};s.did=null;s.res=null;s.startVotes=[];s.spinAt=Date.now();
+}
+function reveal(){
+  const s=state,roles=dec(s.r),imp=Object.keys(roles)[0],task=s.wheel[roles[imp]];
+  const tally={};for(const v of Object.values(s.votes))if(v)tally[v]=(tally[v]||0)+1;
+  const top=Math.max(0,...Object.values(tally));const leaders=Object.keys(tally).filter(k=>tally[k]===top);
+  const ejected=top>0&&leaders.length===1?leaders[0]:null,caught=ejected===imp;
+  const pts={};
+  for(const p of s.players){
+    if(p===imp){pts[p]=(caught?0:2)+(s.did?1:0)}
+    else pts[p]=(s.votes[p]===imp?1:0)+(caught?1:0);
+  }
+  for(const p in pts)s.scores[p]=(s.scores[p]||0)+pts[p];
+  s.res={imp,task,did:!!s.did,tally,ejected,caught,pts};s.phase="reveal";
+}
+
+/* ---------- wheel ---------- */
+const cv=$("wheel"),cx=cv.getContext("2d");let angle=0;
+function slices(){const w=(state&&state.wheel)||TASKS.slice(0,6),out=[];w.forEach(t=>{out.push({t,imp:1});out.push({t:"CREW",imp:0})});return out}
+function wrap(text,max){const words=text.split(" "),lines=[];let l="";for(const w of words){const t=l?l+" "+w:w;if(cx.measureText(t).width>max&&l){lines.push(l);l=w}else l=t}lines.push(l);return lines.slice(0,3)}
+function drawWheel(){
+  const S=slices(),n=S.length,R=410,C=420,a0=-Math.PI/2;
+  cx.clearRect(0,0,840,840);
+  for(let i=0;i<n;i++){
+    const st=a0+angle+i*2*Math.PI/n,en=st+2*Math.PI/n;
+    cx.beginPath();cx.moveTo(C,C);cx.arc(C,C,R,st,en);cx.closePath();
+    cx.fillStyle=S[i].imp?(i%4===0?"#c2183f":"#ff3b5c"):(i%4===1?"#1f6fd6":"#2f8cff");cx.fill();
+    cx.strokeStyle="#070b1c";cx.lineWidth=4;cx.stroke();
+    cx.save();cx.translate(C,C);cx.rotate(st+Math.PI/n);cx.fillStyle="#fff";cx.textAlign="right";cx.textBaseline="middle";
+    if(S[i].imp){cx.font="600 25px 'Exo 2',sans-serif";const L=wrap(S[i].t,250);L.forEach((l,k)=>cx.fillText(l,R-22,(k-(L.length-1)/2)*27))}
+    else{cx.font="44px 'Russo One',sans-serif";cx.fillText("CREW",R-34,0)}
+    cx.restore();
+  }
+  cx.beginPath();cx.arc(C,C,64,0,7);cx.fillStyle="#070b1c";cx.fill();cx.lineWidth=8;cx.strokeStyle="#ff7a1a";cx.stroke();
+  cx.fillStyle="#fff";cx.font="54px 'Russo One'";cx.textAlign="center";cx.textBaseline="middle";cx.fillText("?",C,C+3);
+}
+function targetIndex(){
+  const roles=dec(state.r),mine=roles[myId];
+  if(mine!==undefined)return mine*2;
+  let h=0;for(const c of myId+state.round)h=(h*17+c.charCodeAt(0))>>>0;return (h%6)*2+1;
+}
+function angleFor(i){const n=slices().length;return -(i+.5)*2*Math.PI/n}
+function spin(){
+  spinning=true;$("roleBox").hidden=true;
+  const target=angleFor(targetIndex()),start=angle%(2*Math.PI),jitter=(Math.random()-.5)*0.35*(2*Math.PI/12);
+  const end=target+jitter-2*Math.PI*6,dur=5200,t0=performance.now();
+  const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function step(t){const k=reduce?1:Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);angle=start+(end-start)*e;drawWheel();
+    if(k<1)requestAnimationFrame(step);else{spinning=false;spunRound=state.round;store.set("sl_spun",spunRound,true);render()}}
+  requestAnimationFrame(step);
+}
+
+/* ---------- render ---------- */
+function myRole(){if(!state||!state.r)return null;const roles=dec(state.r);return roles[myId]!==undefined?state.wheel[roles[myId]]:null}
+function pplList(list,extra){return list.map(p=>`<li>${avatar(p.id,p.name)}<span class="nm">${esc(p.name)}${p.id===myId?" (you)":""}</span>${extra(p)}</li>`).join("")||'<li class="mute">Nobody yet</li>'}
+function scoresHtml(){const s=(state&&state.scores)||{};const rows=Object.keys(s).sort((a,b)=>s[b]-s[a]);
+  return rows.map((id,i)=>`<div class="score"><span>${i===0?"🏆 ":""}${esc(nameOf(id))}</span><b>${s[id]}</b></div>`).join("")}
+function onChange(){hostCheck(false);render()}
+function render(){
+  if(!me.name||!me.code){show("s-name");return}
+  $("meLine").textContent=`You: ${me.name} · crew "${me.code}"`;
+  $("hostTools").hidden=!isHost()||!state||state.phase==="lobby"&&roomIds().length<2;
+  const phase=state?state.phase:"lobby",r=room(),rIds=r.map(p=>p.id);
+  const inRound=state&&state.players&&state.players.includes(myId)&&phase!=="lobby";
+  if(!inRoom||phase==="lobby"){
+    if(inRoom&&phase!=="lobby"&&!inRound){show("s-wait");return}
+    show("s-home");
+    const on=online(),sv=(state&&state.startVotes)||[];
+    $("onCount").textContent=on.length;$("roomCount").textContent=r.length;
+    $("homeTitle").textContent=inRoom?"You're in the room":"Lobby";
+    $("homeSub").textContent=phase!=="lobby"&&!inRoom?"A round is going on right now – join the room to play the next one.":`Crew code "${me.code}" – share it with your friends.`;
+    $("onlineList").innerHTML=pplList(on,p=>p.inRoom?'<span class="tag room">in room</span>':'<span class="tag">browsing</span>');
+    $("roomList").innerHTML=pplList(r,p=>(r[0]&&r[0].id===p.id?'<span class="tag host">host</span>':"")+(sv.includes(p.id)?'<span class="tag ok">✔ ready</span>':""));
+    $("btnJoin").hidden=inRoom;$("startBox").hidden=!inRoom;
+    if(inRoom){const n=rIds.filter(x=>sv.includes(x)).length,voted=sv.includes(myId);
+      $("startBar").style.width=(r.length?n/r.length*100:0)+"%";
+      $("startTxt").textContent=r.length<2?"Need at least 2 players (3+ is way more fun).":`${n} / ${r.length} voted to start – starts when everyone votes.`;
+      $("btnStart").textContent=voted?"Cancel my start vote":"Vote to start";$("btnStart").className="big "+(voted?"ghost":"g")}
+    $("scoreCard").hidden=!state||!Object.keys(state.scores||{}).length;$("scores").innerHTML=scoresHtml();
+    return;
+  }
+  if(!inRound){show("s-wait");return}
+  if(phase==="play"){
+    show("s-play");$("roundNo").textContent=state.round;
+    if(!spinning){
+      if(spunRound!==state.round&&Date.now()-(state.spinAt||0)<60000){drawWheel();spin();return}
+      if(spunRound!==state.round){angle=angleFor(targetIndex());spunRound=state.round}
+      drawWheel();$("roleBox").hidden=false;
+      const task=myRole(),rc=$("roleCard");
+      rc.className="role "+(task?"imp":"crew")+(roleHidden?" hidecard":"");
+      rc.innerHTML=task?`<div class="mute">You are the</div><h2 style="color:var(--red)">IMPOSTER</h2><div class="task">${esc(task)}</div><p class="small mute">Don't get caught. Act normal.</p>`
+        :`<div class="mute">You are</div><h2 style="color:#8cc0ff">CREW</h2><div class="task">Win the match & spot the imposter</div><p class="small mute">Watch who's acting weird…</p>`;
+      $("btnHide").textContent=roleHidden?"Show my role":"Hide my role";
+      const act=state.players.filter(x=>rIds.includes(x)),n=act.filter(x=>state.ready.includes(x)).length,me_r=state.ready.includes(myId);
+      $("readyBar").style.width=(act.length?n/act.length*100:0)+"%";
+      $("readyTxt").textContent=`${n} / ${act.length} ready to vote`+(act.length-n?" – waiting for: "+act.filter(x=>!state.ready.includes(x)).map(nameOf).join(", "):"");
+      $("btnReady").disabled=me_r;$("btnReady").textContent=me_r?"Waiting for the others…":"Match over – start voting";
+    }
+    return;
+  }
+  if(phase==="vote"){
+    show("s-vote");const mv=state.votes[myId];
+    $("voteGrid").innerHTML=state.players.filter(x=>x!==myId).map(id=>`<button data-v="${esc(id)}" class="${mv===id?"sel":""}">${avatar(id,nameOf(id))}<span>${esc(nameOf(id))}</span>${rIds.includes(id)?"":'<span class="tag">left</span>'}</button>`).join("");
+    $("btnSkip").className=(myId in state.votes&&mv===null)?"o":"ghost";
+    const task=myRole();$("impBox").hidden=!task;
+    if(task){$("impTask").textContent=task;$("impStatus").textContent=state.did===null||state.did===undefined?"Tell the game honestly – it's only revealed at the end.":(state.did?"Marked: done ✔":"Marked: not done")}
+    const act=state.players.filter(x=>rIds.includes(x)),n=act.filter(x=>x in state.votes).length;
+    $("voteBar").style.width=(act.length?n/act.length*100:0)+"%";
+    $("voteTxt").textContent=`${n} / ${act.length} voted`+(myId in state.votes?" – you can still change your vote":"");
+    return;
+  }
+  if(phase==="reveal"&&state.res){
+    show("s-reveal");const R=state.res,iWasImp=R.imp===myId,crewWon=R.caught;
+    const won=iWasImp?!R.caught:crewWon;
+    $("banner").className="banner "+(won?"win":"lose");
+    $("banner").innerHTML=`<div>${R.ejected?esc(nameOf(R.ejected))+" was voted out":"Nobody was voted out (tie / skip)"}</div>
+      <h2>${R.caught?"Imposter caught!":"The imposter got away!"}</h2>
+      <div style="margin-top:8px">The imposter was <b>${esc(nameOf(R.imp))}</b> – task: “${esc(R.task)}” ${R.did?"(done ✔)":"(not done)"}</div>`;
+    const max=Math.max(1,...Object.values(R.tally));
+    $("tally").innerHTML=state.players.map(id=>{const c=R.tally[id]||0,who=Object.keys(state.votes).filter(v=>state.votes[v]===id).map(nameOf).join(", ");
+      return `<div class="r"><span>${esc(nameOf(id))}${id===R.imp?" 🔪":""}</span><div><div class="b" style="width:${c/max*100}%"></div><span class="small mute">${esc(who)}</span></div><b>${c}</b></div>`}).join("");
+    $("pts").innerHTML=state.players.map(id=>`<div class="score"><span>${esc(nameOf(id))}</span><b>+${R.pts[id]||0}</b></div>`).join("")+
+      '<p class="small mute">Crew: +1 for voting the imposter, +1 if the imposter is caught. Imposter: +2 if not caught, +1 if task done.</p>';
+    $("scores2").innerHTML=scoresHtml();
+  }
+}
+
+/* ---------- events ---------- */
+$("inName").value=me.name;$("inCode").value=me.code;
+$("nameForm").addEventListener("submit",e=>{e.preventDefault();
+  const n=$("inName").value.trim().slice(0,16),c=$("inCode").value.trim().slice(0,20);if(!n||!c)return;
+  const codeChanged=c!==me.code;me={name:n,code:c};store.set("sl_name",n);store.set("sl_code",c);
+  if(codeChanged||!client){pres={};state=null;connect()}else beat();render()});
+$("btnJoin").onclick=()=>{inRoom=true;joinedAt=Date.now();store.set("sl_room","1",true);store.set("sl_joined",joinedAt,true);beat();onChange()};
+function leave(){inRoom=false;store.set("sl_room","0",true);beat();onChange()}
+$("btnLeave").onclick=leave;$("btnLeave2").onclick=leave;
+$("btnStart").onclick=()=>{const v=state&&state.startVotes.includes(myId);send(v?"unstart":"start")};
+$("btnReady").onclick=()=>send("ready");
+$("btnHide").onclick=()=>{roleHidden=!roleHidden;render()};
+$("voteGrid").onclick=e=>{const b=e.target.closest("button[data-v]");if(b)send("vote",{target:b.dataset.v})};
+$("btnSkip").onclick=()=>send("vote",{target:null});
+$("btnDid").onclick=()=>send("did",{val:true});$("btnDidnt").onclick=()=>send("did",{val:false});
+$("btnAgain").onclick=()=>send("again");
+$("btnForce").onclick=e=>{e.preventDefault();send("force")};
+$("btnRename").onclick=e=>{e.preventDefault();show("s-name")};
+addEventListener("pagehide",()=>{try{client&&client.publish(P+"/p/"+myId,"",{retain:true})}catch(e){}});
+setInterval(()=>{if(connected)beat();onChange()},4000);
+document.fonts&&document.fonts.ready.then(()=>{if(!spinning)drawWheel()});
+if(me.name&&me.code)connect();
+render();
+}
+</script>
+</body>
+</html>
